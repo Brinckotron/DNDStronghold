@@ -104,8 +104,8 @@ namespace DNDStrongholdApp.Services
             var faction = FindFaction(stronghold, battle.Party.FactionId);
             RefreshLiveStats(battle.Party, faction);
 
-            string fate = troop.IsDead ? "slain" : $"{troop.HitPoints} HP left";
-            return $"{hero.Name} Strikes True at {troop.Name} ({fate}).";
+            string fate = troop.IsDead ? "and cuts them down" : "and leaves them wounded";
+            return $"{hero.Name} Strikes True at {troop.Name} {fate}.";
         }
 
         public static RaidRoundResult ResolveRound(RaidBattle battle, Stronghold stronghold, int attackerRoll, int defenderRoll)
@@ -254,7 +254,7 @@ namespace DNDStrongholdApp.Services
             {
                 if (!Ready || _projected || hero == null) return;
                 _holdTheLine = true;
-                AddHeroicLine($"{hero.Name} Holds the Line. Defender dice step down (a→b, b→c, c ignored; aa→bb, bb→cc, cc ignored), and the raiders gain no ground.");
+                AddHeroicLine($"{hero.Name} Holds the Line. The defenders brace, fewer of them fall, and the raiders gain no ground.");
             }
 
             public RaidRoundResult Commit()
@@ -282,21 +282,13 @@ namespace DNDStrongholdApp.Services
                 if (_magic.BuffSteps > 0)
                 {
                     lines.Add(_band == _originalBand
-                        ? "Buff/debuff spells cannot shift the casualty table further."
-                        : $"Casualty table shifts {_magic.BuffSteps} step(s) toward the attackers.");
+                        ? "The raiders' magic cannot press the advantage any further."
+                        : "The raiders' spells tilt the clash further in their favor.");
                 }
-                if (_holdTheLine)
-                    lines.Add("Hold the Line: defender a→b, b→c, c ignored; aa→bb, bb→cc, cc ignored. Raiders gain no ground.");
-                if (_defenderMagic.BarrierActive)
-                    lines.Add("Defensive Barrier: b, c, bb and cc do not count against the defenders.");
-                if (_magic.AoeCount > 0)
-                    lines.Add(DescribeAoeAgainstDefenders(_magic.AoeCount, _defenderMagic.BarrierActive, _holdTheLine));
-                if (_defenderMagic.FireballCount > 0)
-                    lines.Add($"Fireball adds {_defenderMagic.FireballCount}×(1+aa+bb+cc) to raider casualties.");
                 if (_healed > 0)
-                    lines.Add($"Heal spells negate {_healed} raider casualty hit(s).");
-                if (_swing != null)
-                    lines.Add(_swing.Describe());
+                    lines.Add(_healed == 1
+                        ? "A healing prayer mends one of the raiders before the wounds are counted."
+                        : "Healing prayers mend some of the raiders before the wounds are counted.");
 
                 if (_attackerHits > 0)
                     lines.Add(ApplyAttackerDamage(_battle, _attackerHits));
@@ -388,8 +380,6 @@ namespace DNDStrongholdApp.Services
             private const int BOdds = 50;
             private const int COdds = 25;
 
-            private readonly List<string> _extraRolls = new();
-
             public int A { get; }
             public int B { get; }
             public int C { get; }
@@ -405,24 +395,14 @@ namespace DNDStrongholdApp.Services
             public bool BHit => B <= BOdds;
             public bool CHit => C <= COdds;
 
-            public int AA() => RollExtra("aa", AOdds);
-            public int BB() => RollExtra("bb", BOdds);
-            public int CC() => RollExtra("cc", COdds);
+            public int AA() => RollExtra(AOdds);
+            public int BB() => RollExtra(BOdds);
+            public int CC() => RollExtra(COdds);
 
-            private int RollExtra(string label, int odds)
+            private static int RollExtra(int odds)
             {
                 int roll = Random.Shared.Next(1, 101);
-                bool hit = roll <= odds;
-                _extraRolls.Add($"{label} {roll}{(hit ? " hit" : " miss")}");
-                return hit ? 1 : 0;
-            }
-
-            public string Describe()
-            {
-                string baseLine = $"Swing: a {A}{(AHit ? " hit" : " miss")} (75%), b {B}{(BHit ? " hit" : " miss")} (50%), c {C}{(CHit ? " hit" : " miss")} (25%).";
-                if (_extraRolls.Count == 0)
-                    return baseLine;
-                return baseLine + $" Individual rolls: {string.Join(", ", _extraRolls)}.";
+                return roll <= odds ? 1 : 0;
             }
         }
 
@@ -465,7 +445,7 @@ namespace DNDStrongholdApp.Services
 
                 battle.StealthSpellCast = true;
                 battle.Party.StealthBonus += 3;
-                return $"{caster.Name} casts a Stealth spell (+3 stealth). Other Divine skip the stealth attempt.";
+                return $"{caster.Name} veils the party. They slip closer unseen, and the other priests do not try the same.";
             }
             return null;
         }
@@ -480,7 +460,7 @@ namespace DNDStrongholdApp.Services
                 if (!Chance(15))
                     continue;
                 magic.Heals++;
-                magic.Lines.Add($"{caster.Name} casts Heal (negates 1 raider casualty).");
+                magic.Lines.Add($"{caster.Name} calls down a healing prayer over the raiders.");
             }
 
             foreach (var caster in living.Where(t => t.IsArcane))
@@ -489,14 +469,14 @@ namespace DNDStrongholdApp.Services
                 {
                     string spell = Pick(DamageSpellNames);
                     magic.ExtraDefenderHits++;
-                    magic.Lines.Add($"{caster.Name} casts {spell} (1 damage regardless of margin).");
+                    magic.Lines.Add($"{caster.Name} casts {spell}. The spell finds a defender no matter how the clash goes.");
                     continue;
                 }
                 if (Chance(15))
                 {
                     string spell = Pick(BuffSpellNames);
                     magic.BuffSteps++;
-                    magic.Lines.Add($"{caster.Name} casts {spell} (casualty table +1 step for the attackers).");
+                    magic.Lines.Add($"{caster.Name} casts {spell}. The defenders' formation slips, and the raiders press harder.");
                     continue;
                 }
                 if (Chance(10))
@@ -504,7 +484,7 @@ namespace DNDStrongholdApp.Services
                     string spell = Pick(AoeSpellNames);
                     magic.AoeCount++;
                     string buildings = DamageAoeBuildings(battle, stronghold);
-                    magic.Lines.Add($"{caster.Name} casts {spell} (add a+b+c to casualties; {buildings}).");
+                    magic.Lines.Add($"{caster.Name} casts {spell}. The blast washes over the defenders. {buildings}");
                 }
             }
 
@@ -654,17 +634,6 @@ namespace DNDStrongholdApp.Services
             return hits;
         }
 
-        private static string DescribeAoeAgainstDefenders(int count, bool barrier, bool holdTheLine)
-        {
-            if (holdTheLine && barrier)
-                return $"AoE adds nothing to defender casualties (Hold the Line remaps to bb/cc; barrier blocks both).";
-            if (holdTheLine)
-                return $"AoE adds {count}×(bb+cc) to defender casualties (Hold the Line; cc dropped).";
-            if (barrier)
-                return $"AoE adds {count}×aa to defender casualties (barrier blocks bb and cc).";
-            return $"AoE adds {count}×(aa+bb+cc) to defender casualties.";
-        }
-
         private static CasualtyTerms LoserTerms(int margin)
         {
             if (margin <= 4)
@@ -751,8 +720,11 @@ namespace DNDStrongholdApp.Services
                 }
             }
 
-            string slain = notes.Count == 0 ? "no kills" : string.Join(", ", notes);
-            return $"Raider casualties: {hits} HP ({slain}).";
+            if (notes.Count == 0)
+                return hits == 1
+                    ? "One raider is wounded, and none of them fall."
+                    : "The raiders take wounds, but none of them fall.";
+            return $"Among the raiders: {string.Join(", ", notes)}.";
         }
 
         private static List<ProjectedCasualty> ProjectDefenderCasualties(Stronghold stronghold, RaidBattle battle, int hits)
@@ -845,8 +817,9 @@ namespace DNDStrongholdApp.Services
         {
             if (hero)
             {
-                if (roll < 50) return "light";
-                if (roll < 85) return "grave";
+                if (roll <= 39) return "none";
+                if (roll <= 69) return "light";
+                if (roll <= 89) return "grave";
                 return "death";
             }
 
@@ -857,6 +830,11 @@ namespace DNDStrongholdApp.Services
 
         private static (string Outcome, string Note) ResolveInjuryOutcome(string name, string raw, bool wasLight, bool wasGrave)
         {
+            if (raw == "none")
+                return ("none", Random.Shared.Next(2) == 0
+                    ? $"{name} turns a glancing blow"
+                    : $"{name} absorbs the hit");
+
             // Any death result, or mixing light↔grave, or stacking grave on grave → kill.
             if (raw == "death"
                 || (raw == "grave" && wasGrave)
@@ -883,7 +861,7 @@ namespace DNDStrongholdApp.Services
                 notes.Add(ApplyResolvedCasualty(stronghold, battle, hit));
             }
 
-            return $"Defender casualties: {string.Join("; ", notes)}.";
+            return $"Among the defenders: {string.Join("; ", notes)}.";
         }
 
         private static string ApplyResolvedCasualty(Stronghold stronghold, RaidBattle battle, ProjectedCasualty hit)
@@ -928,7 +906,7 @@ namespace DNDStrongholdApp.Services
                 notes.Add(ApplyNpcCasualty(stronghold, battle, npc));
             }
 
-            return $"Defender casualties: {string.Join("; ", notes)}.";
+            return $"Among the defenders: {string.Join("; ", notes)}.";
         }
 
         private static List<NPC> CasualtyPool(Stronghold stronghold, HashSet<string> capturedIds)
@@ -973,7 +951,7 @@ namespace DNDStrongholdApp.Services
             // A bit of building damage: one hit if they scored any pillage ticks this clash.
             notes.Add(DamageRandomBuilding(battle, stronghold));
             string loot = notes.Count == 0 ? "nothing left to take" : string.Join("; ", notes);
-            return $"Pillage: {loot}. Bags now {GoldValueText(battle.LootGoldValue)} (flee at {GoldValueText(50.0 * battle.Party.Power)}).";
+            return $"They pillage: {loot}. Their bags hold {GoldValueText(battle.LootGoldValue)}.";
         }
 
         private static string StealOneBundle(RaidBattle battle, Stronghold stronghold)
@@ -1042,7 +1020,7 @@ namespace DNDStrongholdApp.Services
             {
                 if (margin < CaptureNpcMinMargin)
                 {
-                    notes.Add("too close to snatch anyone");
+                    notes.Add("the press is too close to snatch anyone");
                 }
                 else
                 {
@@ -1062,7 +1040,7 @@ namespace DNDStrongholdApp.Services
             }
 
             string bags = battle.LootGoldValue > 0 ? $" Bags {GoldValueText(battle.LootGoldValue)}." : "";
-            return $"Capture: {string.Join(", ", notes)}. Held {battle.PendingCaptures.Count}/{MaxCapturedNpcs}.{bags}";
+            return $"They press the capture: {string.Join(", ", notes)}. They hold {battle.PendingCaptures.Count} captive{(battle.PendingCaptures.Count == 1 ? "" : "s")}.{bags}";
         }
 
         private static string StealCaptureSpoils(RaidBattle battle, Stronghold stronghold, int stepIndex)
@@ -1164,7 +1142,9 @@ namespace DNDStrongholdApp.Services
         private static string ApplyScout(RaidBattle battle, int ticks)
         {
             battle.PendingIntel += ticks;
-            return $"Scout: +{ticks} intel (now {battle.PendingIntel}).";
+            return ticks == 1
+                ? $"The scouts learn a little more (intel now {battle.PendingIntel})."
+                : $"The scouts come away knowing more (intel now {battle.PendingIntel}).";
         }
 
         private static string ApplyRaze(RaidBattle battle, Stronghold stronghold, int ticks)
@@ -1172,7 +1152,21 @@ namespace DNDStrongholdApp.Services
             var notes = new List<string>();
             for (int i = 0; i < ticks; i++)
                 notes.Add(DamageRandomBuilding(battle, stronghold));
-            return $"Raze: {string.Join("; ", notes)}.";
+            return $"They set to the buildings: {string.Join("; ", notes)}.";
+        }
+
+        private static string DescribeBuildingHarm(string name, int percent, int condition, bool workAbandoned)
+        {
+            string harm = percent >= 30
+                ? $"{name} is left reeling"
+                : percent >= 20
+                    ? $"{name} is badly battered"
+                    : $"{name} is scarred";
+            if (condition <= 0)
+                harm = $"{name} is ruined";
+            if (workAbandoned)
+                harm += ", and the work there is abandoned";
+            return harm;
         }
 
         private static string DamageRandomBuilding(RaidBattle battle, Stronghold stronghold)
@@ -1194,7 +1188,7 @@ namespace DNDStrongholdApp.Services
                     .ToList();
             }
             if (buildings.Count == 0)
-                return "no standing building to damage";
+                return "no standing building is left to harm";
 
             var building = buildings[Random.Shared.Next(buildings.Count)];
             used?.Add(building.Id);
@@ -1204,7 +1198,7 @@ namespace DNDStrongholdApp.Services
             var cancelled = building.Damage(percent);
             if (cancelled != null)
                 battle.CancelledProjects.Add(cancelled);
-            return $"{building.Name} {percent}% damage (now {building.Condition}%)";
+            return DescribeBuildingHarm(building.Name, percent, building.Condition, cancelled != null);
         }
 
         private static void CheckEndOfRound(RaidBattle battle)

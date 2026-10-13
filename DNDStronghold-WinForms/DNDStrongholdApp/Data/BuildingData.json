@@ -4,6 +4,7 @@
       "type": "Farm",
       "requiredConstructionPoints": 50,
       "maxLevel": 5,
+      "requiredKeepLevel": 1,
       "workerSlotsScaling": [
         {
           "level": 1,
@@ -100,6 +101,7 @@
           "baseValue": 4
         }
       ],
+      "productionUpkeepScaling": [],
       "workerProductionBonus": [
         {
           "resourceType": "Food",
@@ -126,6 +128,7 @@
           "amount": 20
         }
       ],
+      "defenseScaling": [],
       "availableProjects": [],
       "primarySkill": "Farming",
       "secondarySkill": "Labor",
@@ -138,6 +141,7 @@
       "type": "Watchtower",
       "requiredConstructionPoints": 40,
       "maxLevel": 3,
+      "requiredKeepLevel": 1,
       "workerSlotsScaling": [
         {
           "level": 1,
@@ -189,11 +193,7 @@
           "baseValue": 7
         }
       ],
-      "defenseScaling": [
-        { "level": 1, "defense": 0 },
-        { "level": 2, "defense": 2 },
-        { "level": 3, "defense": 5 }
-      ],
+      "productionUpkeepScaling": [],
       "workerProductionBonus": [
         {
           "resourceType": "Food",
@@ -215,19 +215,43 @@
           "amount": 20
         }
       ],
+      "defenseScaling": [
+        {
+          "level": 1,
+          "defense": 0
+        },
+        {
+          "level": 2,
+          "defense": 2
+        },
+        {
+          "level": 3,
+          "defense": 5
+        }
+      ],
       "availableProjects": [
         {
           "projectName": "Patrol",
           "minLevel": 1,
           "description": "Send workers to patrol the area around the stronghold, providing security and gathering information about nearby threats.",
           "durationWeeks": 1,
-          "initialCost": [ { "resourceType": "Food", "amount": 5 } ],
+          "initialCost": [
+            {
+              "resourceType": "Food",
+              "amount": 5
+            }
+          ],
           "outcomeType": "InApp",
           "roll": "None",
           "minWorkers": 1,
           "maxWorkers": 0,
-          "setupPrompts": [ "Workers" ],
-          "bonusSkills": [ "Perception", "Survival" ],
+          "setupPrompts": [
+            "Workers"
+          ],
+          "bonusSkills": [
+            "Perception",
+            "Survival"
+          ],
           "successYield": []
         },
         {
@@ -236,15 +260,28 @@
           "description": "Conduct detailed scouting missions to gather intelligence about distant locations and potential opportunities.",
           "durationWeeks": 4,
           "initialCost": [
-            { "resourceType": "Food", "amount": 10 },
-            { "resourceType": "Gold", "amount": 20 }
+            {
+              "resourceType": "Food",
+              "amount": 10
+            },
+            {
+              "resourceType": "Gold",
+              "amount": 20
+            }
           ],
           "outcomeType": "Table",
           "roll": "Required",
           "minWorkers": 1,
           "maxWorkers": 0,
-          "setupPrompts": [ "Workers", "Commission", "Difficulty" ],
-          "bonusSkills": [ "Perception", "Survival" ],
+          "setupPrompts": [
+            "Workers",
+            "Commission",
+            "Difficulty"
+          ],
+          "bonusSkills": [
+            "Perception",
+            "Survival"
+          ],
           "successYield": []
         }
       ],
@@ -259,6 +296,7 @@
       "type": "Smithy",
       "requiredConstructionPoints": 90,
       "maxLevel": 2,
+      "requiredKeepLevel": 2,
       "workerSlotsScaling": [
         {
           "level": 1,
@@ -293,26 +331,35 @@
           ]
         }
       ],
-      "upkeepScaling": [
-        {
-          "level": 1,
-          "resourceType": "Wood",
-          "baseValue": 1
-        },
+      "upkeepScaling": [],
+      "productionUpkeepScaling": [
         {
           "level": 1,
           "resourceType": "Iron",
-          "baseValue": 2
+          "amount": 1,
+          "perWorkers": 1,
+          "RateText": "1 per worker"
+        },
+        {
+          "level": 1,
+          "resourceType": "Wood",
+          "amount": 1,
+          "perWorkers": 2,
+          "RateText": "1 per 2 workers"
+        },
+        {
+          "level": 2,
+          "resourceType": "Iron",
+          "amount": 1,
+          "perWorkers": 1,
+          "RateText": "1 per worker"
         },
         {
           "level": 2,
           "resourceType": "Wood",
-          "baseValue": 1
-        },
-        {
-          "level": 2,
-          "resourceType": "Iron",
-          "baseValue": 3
+          "amount": 1,
+          "perWorkers": 2,
+          "RateText": "1 per 2 workers"
         }
       ],
       "workerProductionBonus": [
@@ -345,6 +392,7 @@
           "amount": 20
         }
       ],
+      "defenseScaling": [],
       "availableProjects": [
         {
           "projectName": "Craft Equipment",
@@ -352,15 +400,27 @@
           "description": "Produce specialized equipment that can be used by the stronghold or traded for resources.",
           "durationWeeks": 3,
           "initialCost": [
-            { "resourceType": "Iron", "amount": 5 },
-            { "resourceType": "Wood", "amount": 3 }
+            {
+              "resourceType": "Iron",
+              "amount": 5
+            },
+            {
+              "resourceType": "Wood",
+              "amount": 3
+            }
           ],
           "outcomeType": "Table",
           "roll": "None",
           "minWorkers": 1,
           "maxWorkers": 0,
-          "setupPrompts": [ "Workers", "Commission" ],
-          "bonusSkills": [ "Smithing", "Crafting" ],
+          "setupPrompts": [
+            "Workers",
+            "Commission"
+          ],
+          "bonusSkills": [
+            "Smithing",
+            "Crafting"
+          ],
           "successYield": []
         }
       ],
@@ -375,6 +435,7 @@
       "type": "Laboratory",
       "requiredConstructionPoints": 90,
       "maxLevel": 2,
+      "requiredKeepLevel": 3,
       "workerSlotsScaling": [
         {
           "level": 1,
@@ -409,16 +470,35 @@
           ]
         }
       ],
-      "upkeepScaling": [
+      "upkeepScaling": [],
+      "productionUpkeepScaling": [
         {
           "level": 1,
           "resourceType": "Wood",
-          "baseValue": 1
+          "amount": 1,
+          "perWorkers": 2,
+          "RateText": "1 per 2 workers"
         },
         {
           "level": 1,
+          "resourceType": "Gold",
+          "amount": 1,
+          "perWorkers": 1,
+          "RateText": "1 per worker"
+        },
+        {
+          "level": 2,
           "resourceType": "Wood",
-          "baseValue": 1
+          "amount": 1,
+          "perWorkers": 2,
+          "RateText": "1 per 2 workers"
+        },
+        {
+          "level": 2,
+          "resourceType": "Gold",
+          "amount": 1,
+          "perWorkers": 1,
+          "RateText": "1 per worker"
         }
       ],
       "workerProductionBonus": [
@@ -456,19 +536,32 @@
           "amount": 10
         }
       ],
+      "defenseScaling": [],
       "availableProjects": [
         {
           "projectName": "Craft Alchemical Item",
           "minLevel": 1,
           "description": "Create potions, elixirs, and other alchemical items for various purposes.",
           "durationWeeks": 2,
-          "initialCost": [ { "resourceType": "Gold", "amount": 30 } ],
+          "initialCost": [
+            {
+              "resourceType": "Gold",
+              "amount": 30
+            }
+          ],
           "outcomeType": "Table",
           "roll": "Required",
           "minWorkers": 1,
           "maxWorkers": 0,
-          "setupPrompts": [ "Workers", "Commission", "Difficulty" ],
-          "bonusSkills": [ "Alchemy", "Crafting" ],
+          "setupPrompts": [
+            "Workers",
+            "Commission",
+            "Difficulty"
+          ],
+          "bonusSkills": [
+            "Alchemy",
+            "Crafting"
+          ],
           "successYield": []
         }
       ],
@@ -483,6 +576,7 @@
       "type": "Chapel",
       "requiredConstructionPoints": 60,
       "maxLevel": 3,
+      "requiredKeepLevel": 1,
       "workerSlotsScaling": [
         {
           "level": 1,
@@ -515,6 +609,7 @@
           "baseValue": 2
         }
       ],
+      "productionUpkeepScaling": [],
       "workerProductionBonus": [
         {
           "resourceType": "Gold",
@@ -540,18 +635,49 @@
           "amount": 5
         }
       ],
+      "defenseScaling": [],
       "availableProjects": [
         {
           "projectName": "Infirmary Care",
-          "minLevel": 1
+          "minLevel": 1,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         },
         {
           "projectName": "Communal Mass Week",
-          "minLevel": 1
+          "minLevel": 1,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         },
         {
           "projectName": "Craft Lithugical Accessories",
-          "minLevel": 2
+          "minLevel": 2,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         }
       ],
       "primarySkill": "Faith",
@@ -565,6 +691,7 @@
       "type": "Mine",
       "requiredConstructionPoints": 70,
       "maxLevel": 4,
+      "requiredKeepLevel": 1,
       "workerSlotsScaling": [
         {
           "level": 1,
@@ -655,6 +782,7 @@
           "baseValue": 2
         }
       ],
+      "productionUpkeepScaling": [],
       "workerProductionBonus": [
         {
           "resourceType": "Iron",
@@ -686,6 +814,7 @@
           "amount": 10
         }
       ],
+      "defenseScaling": [],
       "availableProjects": [],
       "primarySkill": "Mining",
       "secondarySkill": "Labor",
@@ -698,6 +827,7 @@
       "type": "Barracks",
       "requiredConstructionPoints": 80,
       "maxLevel": 4,
+      "requiredKeepLevel": 1,
       "workerSlotsScaling": [
         {
           "level": 1,
@@ -739,12 +869,7 @@
           "baseValue": 6
         }
       ],
-      "defenseScaling": [
-        { "level": 1, "defense": 5 },
-        { "level": 2, "defense": 5 },
-        { "level": 3, "defense": 10 },
-        { "level": 4, "defense": 10 }
-      ],
+      "productionUpkeepScaling": [],
       "workerProductionBonus": [],
       "constructionCost": [
         {
@@ -764,14 +889,52 @@
           "amount": 20
         }
       ],
+      "defenseScaling": [
+        {
+          "level": 1,
+          "defense": 5
+        },
+        {
+          "level": 2,
+          "defense": 5
+        },
+        {
+          "level": 3,
+          "defense": 10
+        },
+        {
+          "level": 4,
+          "defense": 10
+        }
+      ],
       "availableProjects": [
         {
           "projectName": "Military Training",
-          "minLevel": 1
+          "minLevel": 1,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         },
         {
           "projectName": "Guard Duty",
-          "minLevel": 2
+          "minLevel": 2,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         }
       ],
       "primarySkill": "Combat",
@@ -785,6 +948,7 @@
       "type": "Library",
       "requiredConstructionPoints": 70,
       "maxLevel": 3,
+      "requiredKeepLevel": 3,
       "workerSlotsScaling": [
         {
           "level": 1,
@@ -849,6 +1013,7 @@
           "baseValue": 4
         }
       ],
+      "productionUpkeepScaling": [],
       "workerProductionBonus": [
         {
           "resourceType": "Gold",
@@ -879,18 +1044,49 @@
           "amount": 10
         }
       ],
+      "defenseScaling": [],
       "availableProjects": [
         {
           "projectName": "Research Project",
-          "minLevel": 1
+          "minLevel": 1,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         },
         {
           "projectName": "Scribe Scrolls",
-          "minLevel": 2
+          "minLevel": 2,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         },
         {
           "projectName": "Advanced Research",
-          "minLevel": 3
+          "minLevel": 3,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         }
       ],
       "primarySkill": "Lore",
@@ -904,6 +1100,7 @@
       "type": "TradeOffice",
       "requiredConstructionPoints": 60,
       "maxLevel": 3,
+      "requiredKeepLevel": 1,
       "workerSlotsScaling": [
         {
           "level": 1,
@@ -968,6 +1165,7 @@
           "baseValue": 4
         }
       ],
+      "productionUpkeepScaling": [],
       "workerProductionBonus": [
         {
           "resourceType": "Gold",
@@ -998,19 +1196,27 @@
           "amount": 5
         }
       ],
+      "defenseScaling": [],
       "availableProjects": [
         {
           "projectName": "Trade Mission",
           "minLevel": 1,
-          "description": "Send a caravan along an established trade route. Cargo is committed at launch; expected returns are computed from the destination's rates, demand, and reputation.",
+          "description": "Send a caravan along an established trade route. Cargo is committed at launch; expected returns are computed from the destination\u0027s rates, demand, and reputation.",
           "durationWeeks": 0,
           "initialCost": [],
           "outcomeType": "InApp",
           "roll": "None",
           "minWorkers": 1,
           "maxWorkers": 0,
-          "setupPrompts": [ "Workers", "Destination", "Cargo" ],
-          "bonusSkills": [ "Trade", "Connections" ],
+          "setupPrompts": [
+            "Workers",
+            "Destination",
+            "Cargo"
+          ],
+          "bonusSkills": [
+            "Trade",
+            "Connections"
+          ],
           "successYield": []
         },
         {
@@ -1018,30 +1224,54 @@
           "minLevel": 2,
           "description": "Open a new destination for trade missions. The roll decides the quality of the opening terms. Pays no income of its own.",
           "durationWeeks": 0,
-          "initialCost": [ { "resourceType": "Gold", "amount": 100 } ],
+          "initialCost": [
+            {
+              "resourceType": "Gold",
+              "amount": 100
+            }
+          ],
           "outcomeType": "InApp",
           "roll": "Required",
           "minWorkers": 1,
           "maxWorkers": 0,
-          "setupPrompts": [ "Workers", "Destination", "Difficulty" ],
-          "bonusSkills": [ "Trade", "Connections" ],
+          "setupPrompts": [
+            "Workers",
+            "Destination",
+            "Difficulty"
+          ],
+          "bonusSkills": [
+            "Trade",
+            "Connections"
+          ],
           "successYield": []
         },
         {
           "projectName": "Trade Fair",
           "minLevel": 1,
-          "description": "Host a week-long fair. A small one-off gold return scaled by assigned Trade skill, Trade Office level, and Reputation, plus a little of the good you choose as the fair's focus. Repeatable.",
+          "description": "Host a week-long fair. A small one-off gold return scaled by assigned Trade skill, Trade Office level, and Reputation, plus a little of the good you choose as the fair\u0027s focus. Repeatable.",
           "durationWeeks": 1,
           "initialCost": [
-            { "resourceType": "Gold", "amount": 10 },
-            { "resourceType": "Food", "amount": 5 }
+            {
+              "resourceType": "Gold",
+              "amount": 10
+            },
+            {
+              "resourceType": "Food",
+              "amount": 5
+            }
           ],
           "outcomeType": "InApp",
           "roll": "None",
           "minWorkers": 1,
           "maxWorkers": 0,
-          "setupPrompts": [ "Workers", "Focus" ],
-          "bonusSkills": [ "Trade", "Connections" ],
+          "setupPrompts": [
+            "Workers",
+            "Focus"
+          ],
+          "bonusSkills": [
+            "Trade",
+            "Connections"
+          ],
           "successYield": []
         }
       ],
@@ -1056,6 +1286,7 @@
       "type": "Stables",
       "requiredConstructionPoints": 50,
       "maxLevel": 3,
+      "requiredKeepLevel": 2,
       "workerSlotsScaling": [
         {
           "level": 1,
@@ -1107,6 +1338,7 @@
           "baseValue": 5
         }
       ],
+      "productionUpkeepScaling": [],
       "workerProductionBonus": [
         {
           "resourceType": "Gold",
@@ -1128,14 +1360,35 @@
           "amount": 20
         }
       ],
+      "defenseScaling": [],
       "availableProjects": [
         {
           "projectName": "Horse Breeding",
-          "minLevel": 1
+          "minLevel": 1,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         },
         {
           "projectName": "Cavalry Training",
-          "minLevel": 2
+          "minLevel": 2,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         }
       ],
       "primarySkill": "Labor",
@@ -1149,6 +1402,7 @@
       "type": "Tavern",
       "requiredConstructionPoints": 40,
       "maxLevel": 3,
+      "requiredKeepLevel": 1,
       "workerSlotsScaling": [
         {
           "level": 1,
@@ -1213,6 +1467,7 @@
           "baseValue": 4
         }
       ],
+      "productionUpkeepScaling": [],
       "workerProductionBonus": [
         {
           "resourceType": "Gold",
@@ -1243,18 +1498,49 @@
           "amount": 3
         }
       ],
+      "defenseScaling": [],
       "availableProjects": [
         {
           "projectName": "Host Festival",
-          "minLevel": 1
+          "minLevel": 1,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         },
         {
           "projectName": "Information Gathering",
-          "minLevel": 2
+          "minLevel": 2,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         },
         {
           "projectName": "Guild Meeting",
-          "minLevel": 3
+          "minLevel": 3,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         }
       ],
       "primarySkill": "Trade",
@@ -1268,6 +1554,7 @@
       "type": "MasonsYard",
       "requiredConstructionPoints": 60,
       "maxLevel": 3,
+      "requiredKeepLevel": 2,
       "workerSlotsScaling": [
         {
           "level": 1,
@@ -1332,6 +1619,7 @@
           "baseValue": 4
         }
       ],
+      "productionUpkeepScaling": [],
       "workerProductionBonus": [
         {
           "resourceType": "Stone",
@@ -1362,14 +1650,35 @@
           "amount": 15
         }
       ],
+      "defenseScaling": [],
       "availableProjects": [
         {
           "projectName": "Craft Stone Blocks",
-          "minLevel": 1
+          "minLevel": 1,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         },
         {
           "projectName": "Monument Construction",
-          "minLevel": 2
+          "minLevel": 2,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         }
       ],
       "primarySkill": "Stoneworking",
@@ -1383,6 +1692,7 @@
       "type": "Workshop",
       "requiredConstructionPoints": 50,
       "maxLevel": 3,
+      "requiredKeepLevel": 1,
       "workerSlotsScaling": [
         {
           "level": 1,
@@ -1447,6 +1757,7 @@
           "baseValue": 3
         }
       ],
+      "productionUpkeepScaling": [],
       "workerProductionBonus": [
         {
           "resourceType": "Gold",
@@ -1477,18 +1788,49 @@
           "amount": 10
         }
       ],
+      "defenseScaling": [],
       "availableProjects": [
         {
           "projectName": "Craft Goods",
-          "minLevel": 1
+          "minLevel": 1,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         },
         {
           "projectName": "Artisan Commission",
-          "minLevel": 2
+          "minLevel": 2,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         },
         {
           "projectName": "Master Crafting",
-          "minLevel": 3
+          "minLevel": 3,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         }
       ],
       "primarySkill": "Crafting",
@@ -1502,6 +1844,7 @@
       "type": "Granary",
       "requiredConstructionPoints": 40,
       "maxLevel": 3,
+      "requiredKeepLevel": 1,
       "workerSlotsScaling": [
         {
           "level": 1,
@@ -1534,6 +1877,7 @@
           "baseValue": 3
         }
       ],
+      "productionUpkeepScaling": [],
       "workerProductionBonus": [
         {
           "resourceType": "Food",
@@ -1555,14 +1899,35 @@
           "amount": 30
         }
       ],
+      "defenseScaling": [],
       "availableProjects": [
         {
           "projectName": "Food Preservation",
-          "minLevel": 1
+          "minLevel": 1,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         },
         {
           "projectName": "Supply Management",
-          "minLevel": 2
+          "minLevel": 2,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         }
       ],
       "primarySkill": "Administration",
@@ -1576,6 +1941,7 @@
       "type": "Quarry",
       "requiredConstructionPoints": 80,
       "maxLevel": 4,
+      "requiredKeepLevel": 1,
       "workerSlotsScaling": [
         {
           "level": 1,
@@ -1658,6 +2024,7 @@
           "baseValue": 5
         }
       ],
+      "productionUpkeepScaling": [],
       "workerProductionBonus": [
         {
           "resourceType": "Stone",
@@ -1684,14 +2051,35 @@
           "amount": 25
         }
       ],
+      "defenseScaling": [],
       "availableProjects": [
         {
           "projectName": "Deep Excavation",
-          "minLevel": 2
+          "minLevel": 2,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         },
         {
           "projectName": "Precious Stone Mining",
-          "minLevel": 3
+          "minLevel": 3,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         }
       ],
       "primarySkill": "Mining",
@@ -1705,6 +2093,7 @@
       "type": "Keep",
       "requiredConstructionPoints": 150,
       "maxLevel": 5,
+      "requiredKeepLevel": 1,
       "workerSlotsScaling": [
         {
           "level": 1,
@@ -1755,13 +2144,7 @@
           "baseValue": 20
         }
       ],
-      "defenseScaling": [
-        { "level": 1, "defense": 10 },
-        { "level": 2, "defense": 15 },
-        { "level": 3, "defense": 20 },
-        { "level": 4, "defense": 25 },
-        { "level": 5, "defense": 30 }
-      ],
+      "productionUpkeepScaling": [],
       "workerProductionBonus": [],
       "constructionCost": [
         {
@@ -1785,6 +2168,28 @@
           "amount": 25
         }
       ],
+      "defenseScaling": [
+        {
+          "level": 1,
+          "defense": 10
+        },
+        {
+          "level": 2,
+          "defense": 15
+        },
+        {
+          "level": 3,
+          "defense": 20
+        },
+        {
+          "level": 4,
+          "defense": 25
+        },
+        {
+          "level": 5,
+          "defense": 30
+        }
+      ],
       "availableProjects": [],
       "primarySkill": "Administration",
       "secondarySkill": "Connections",
@@ -1797,6 +2202,7 @@
       "type": "Greenhouse",
       "requiredConstructionPoints": 60,
       "maxLevel": 2,
+      "requiredKeepLevel": 2,
       "workerSlotsScaling": [
         {
           "level": 1,
@@ -1843,6 +2249,7 @@
           "baseValue": 3
         }
       ],
+      "productionUpkeepScaling": [],
       "workerProductionBonus": [
         {
           "resourceType": "Food",
@@ -1878,18 +2285,49 @@
           "amount": 5
         }
       ],
+      "defenseScaling": [],
       "availableProjects": [
         {
           "projectName": "Grow Medecinal Plants",
-          "minLevel": 1
+          "minLevel": 1,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         },
         {
           "projectName": "Grow Scented Flowers",
-          "minLevel": 2
+          "minLevel": 2,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         },
         {
           "projectName": "Grow Lumber Trees",
-          "minLevel": 2
+          "minLevel": 2,
+          "description": "",
+          "durationWeeks": 3,
+          "initialCost": [],
+          "outcomeType": "InApp",
+          "roll": "None",
+          "minWorkers": 1,
+          "maxWorkers": 0,
+          "setupPrompts": [],
+          "bonusSkills": [],
+          "successYield": []
         }
       ],
       "primarySkill": "Farming",

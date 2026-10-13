@@ -129,6 +129,35 @@ namespace DNDStrongholdApp.Services
         /// <summary>
         /// Checks if a building type is valid/available
         /// </summary>
+        public BuildingInfo? FindInfo(string typeName)
+        {
+            if (string.IsNullOrWhiteSpace(typeName)) return null;
+            try
+            {
+                if (string.IsNullOrEmpty(_jsonPath) || !File.Exists(_jsonPath)) return null;
+                string json = File.ReadAllText(_jsonPath);
+                var buildingData = JsonSerializer.Deserialize<BuildingData>(json);
+                return buildingData?.buildings?.FirstOrDefault(b =>
+                    string.Equals(b.type, typeName, StringComparison.OrdinalIgnoreCase));
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        public bool IsCentralBuilding(string typeName)
+        {
+            return FindInfo(typeName)?.isCentralBuilding == true;
+        }
+
+        // Missing data counts as the starting Keep. A stored 0 means the same.
+        public int RequiredKeepLevel(string typeName)
+        {
+            int level = FindInfo(typeName)?.requiredKeepLevel ?? 1;
+            return Math.Max(1, level);
+        }
+
         public bool IsBuildingTypeValid(string typeName)
         {
             if (string.IsNullOrWhiteSpace(typeName))

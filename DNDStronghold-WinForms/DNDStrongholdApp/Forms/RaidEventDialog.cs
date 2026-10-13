@@ -221,7 +221,7 @@ namespace DNDStrongholdApp.Forms
 
             if (MassDebuffActive())
             {
-                _massDebuffLabel.Text = "Mass Debuff — attackers roll twice, take the lowest.";
+                _massDebuffLabel.Text = "Mass Debuff — the attackers falter. Roll their d100 twice and keep the lower.";
                 _massDebuffLabel.Visible = true;
             }
 
@@ -245,7 +245,7 @@ namespace DNDStrongholdApp.Forms
             int second = Random.Shared.Next(1, 101);
             int lowest = Math.Min(first, second);
             _attackerRoll.Value = lowest;
-            _massDebuffLabel.Text = $"Mass Debuff — rolled {first} and {second}, taking {lowest}.";
+            _massDebuffLabel.Text = $"Mass Debuff — d100 {first} and {second}; the lower, {lowest}, stands.";
             _massDebuffLabel.Visible = true;
         }
 
@@ -307,7 +307,7 @@ namespace DNDStrongholdApp.Forms
             preview.ApplyRally(dialog.NewDefenderRoll);
             _defenderRoll.Value = dialog.NewDefenderRoll;
             CombatService.SpendHeroicAct(Battle, dialog.ChosenHero);
-            preview.AddHeroicLine($"{dialog.ChosenHero.Name} Rallies. Defenders reroll {dialog.NewDefenderRoll} + {preview.Defense} = {preview.Result.DefenderTotal}.");
+            preview.AddHeroicLine($"{dialog.ChosenHero.Name} Rallies the defenders. Their d100 is now {dialog.NewDefenderRoll}.");
         }
 
         private void OfferHoldTheLine(CombatService.RaidRoundPreview preview)
@@ -333,7 +333,6 @@ namespace DNDStrongholdApp.Forms
             if (dialog.ShowDialog(this) != DialogResult.OK || dialog.ChosenHero == null)
                 return;
 
-            preview.Interpose(dialog.InterposeIndex, dialog.ChosenHero);
             CombatService.SpendHeroicAct(Battle, dialog.ChosenHero);
         }
 

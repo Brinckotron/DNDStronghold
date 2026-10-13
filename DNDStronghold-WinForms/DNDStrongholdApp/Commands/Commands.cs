@@ -337,6 +337,11 @@ namespace DNDStrongholdApp.Commands
 
         public bool CanExecute()
         {
+            var stronghold = _gameStateService.GetCurrentStronghold();
+            if (stronghold != null && !stronghold.OffersBuildingType(_building.TypeName))
+                return false;
+            if (!_gameStateService.DMMode && stronghold != null && !stronghold.KeepAllows(_building.TypeName))
+                return false;
             if (_ignoreCosts) return true;
             return new CheckResourceCostsCommand(_gameStateService, _building.ConstructionCost).Execute();
         }

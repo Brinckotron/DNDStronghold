@@ -24,6 +24,7 @@ namespace DNDStrongholdApp.Forms
         private DataGridView dgvDefenseScaling;
         private DataGridView dgvProductionScaling;
         private DataGridView dgvUpkeepScaling;
+        private DataGridView dgvProductionUpkeep;
         private ComboBox primarySkillCombo;
         private ComboBox secondarySkillCombo;
         private ComboBox tertiarySkillCombo;
@@ -31,6 +32,7 @@ namespace DNDStrongholdApp.Forms
         private DataGridView dgvConstructionCost;
         private DataGridView dgvWorkerBonus;
         private CheckBox isEssentialCheckbox;
+        private NumericUpDown numRequiredKeepLevel;
 
         public BuildingDataEditor()
         {
@@ -238,13 +240,29 @@ namespace DNDStrongholdApp.Forms
                 }
             };
 
+            var keepLevelLabel = new Label { Text = "Keep Lvl", Location = new Point(200, 72), Width = 60 };
+            numRequiredKeepLevel = new NumericUpDown
+            {
+                Location = new Point(265, 68),
+                Width = 50,
+                Minimum = 1,
+                Maximum = 10,
+                Value = 1
+            };
+            numRequiredKeepLevel.ValueChanged += (s, e) =>
+            {
+                if (currentBuilding != null)
+                    currentBuilding.requiredKeepLevel = (int)numRequiredKeepLevel.Value;
+            };
+
             basicPropertiesPanel.Controls.AddRange(new Control[] {
                 constructionPointsLabel, numRequiredConstructionPoints,
                 maxLevelLabel, numMaxLevel,
                 primarySkillLabel, primarySkillCombo,
                 secondarySkillLabel, secondarySkillCombo,
                 tertiarySkillLabel, tertiarySkillCombo,
-                isEssentialCheckbox
+                isEssentialCheckbox,
+                keepLevelLabel, numRequiredKeepLevel
             });
             basicPropertiesPanel.Height = Math.Max(basicPropertiesPanel.Height, tertiarySkillCombo.Bottom + 10);
 
@@ -327,8 +345,25 @@ namespace DNDStrongholdApp.Forms
             dgvProductionScaling.CellValueChanged += (s, e) => UpdateProductionScaling();
             tabProduction.Controls.Add(dgvProductionScaling);
 
-            // Upkeep Scaling Tab
-            var tabUpkeep = new TabPage("Upkeep Scaling");
+            // Upkeep tab: a flat base cost, and a cost that scales with assigned workers.
+            var tabUpkeep = new TabPage("Upkeep");
+            var upkeepLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 4
+            };
+            upkeepLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
+            upkeepLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+            upkeepLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
+            upkeepLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+
+            var baseLabel = new Label
+            {
+                Text = "Base upkeep — a flat cost while the building is staffed",
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft
+            };
             dgvUpkeepScaling = new DataGridView
             {
                 Dock = DockStyle.Fill,
@@ -342,7 +377,35 @@ namespace DNDStrongholdApp.Forms
             dgvUpkeepScaling.Columns.Add(upkeepResourceTypeCol);
             dgvUpkeepScaling.Columns.Add("BaseValue", "Base Value");
             dgvUpkeepScaling.CellValueChanged += (s, e) => UpdateUpkeepScaling();
-            tabUpkeep.Controls.Add(dgvUpkeepScaling);
+            dgvUpkeepScaling.DataError += (s, e) => { e.ThrowException = false; };
+
+            var productionLabel = new Label
+            {
+                Text = "Production upkeep — amount per N assigned workers, rounded up",
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+            dgvProductionUpkeep = new DataGridView
+            {
+                Dock = DockStyle.Fill,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                AllowUserToAddRows = true,
+                AllowUserToDeleteRows = true
+            };
+            dgvProductionUpkeep.Columns.Add("Level", "Level");
+            var productionUpkeepResourceCol = new DataGridViewComboBoxColumn { Name = "ResourceType", HeaderText = "Resource Type" };
+            productionUpkeepResourceCol.Items.AddRange(Enum.GetNames(typeof(DNDStrongholdApp.Models.ResourceType)));
+            dgvProductionUpkeep.Columns.Add(productionUpkeepResourceCol);
+            dgvProductionUpkeep.Columns.Add("Amount", "Amount");
+            dgvProductionUpkeep.Columns.Add("PerWorkers", "Per Workers");
+            dgvProductionUpkeep.CellValueChanged += (s, e) => UpdateUpkeepScaling();
+            dgvProductionUpkeep.DataError += (s, e) => { e.ThrowException = false; };
+
+            upkeepLayout.Controls.Add(baseLabel, 0, 0);
+            upkeepLayout.Controls.Add(dgvUpkeepScaling, 0, 1);
+            upkeepLayout.Controls.Add(productionLabel, 0, 2);
+            upkeepLayout.Controls.Add(dgvProductionUpkeep, 0, 3);
+            tabUpkeep.Controls.Add(upkeepLayout);
 
             // Available Projects Tab
             var tabProjects = new TabPage("Available Projects");
@@ -456,6 +519,8 @@ namespace DNDStrongholdApp.Forms
 
             // Update IsEssential checkbox
             isEssentialCheckbox.Checked = currentBuilding.isEssential;
+            int keepLevel = currentBuilding.requiredKeepLevel < 1 ? 1 : currentBuilding.requiredKeepLevel;
+            numRequiredKeepLevel.Value = Math.Min(numRequiredKeepLevel.Maximum, keepLevel);
 
             // Update worker slots scaling
             dgvWorkerSlotsScaling.Rows.Clear();
@@ -491,6 +556,13 @@ namespace DNDStrongholdApp.Forms
                 {
                     dgvUpkeepScaling.Rows.Add(scaling.level, scaling.resourceType, scaling.baseValue);
                 }
+            }
+
+            dgvProductionUpkeep.Rows.Clear();
+            currentBuilding.productionUpkeepScaling ??= new List<ProductionUpkeepValue>();
+            foreach (var scaling in currentBuilding.productionUpkeepScaling)
+            {
+                dgvProductionUpkeep.Rows.Add(scaling.level, scaling.resourceType, scaling.amount, scaling.perWorkers);
             }
 
             // Update available projects
@@ -545,6 +617,7 @@ namespace DNDStrongholdApp.Forms
                     workerSlotsScaling = new List<WorkerSlotsScaling>(),
                     productionScaling = new List<LevelResourceValue>(),
                     upkeepScaling = new List<LevelUpkeepValue>(),
+                    productionUpkeepScaling = new List<ProductionUpkeepValue>(),
                     constructionCost = new List<ResourceCostInfo>(),
                     defenseScaling = new List<DefenseScaling>(),
                     availableProjects = new List<AvailableProjectInfo>(),
@@ -559,6 +632,8 @@ namespace DNDStrongholdApp.Forms
             // Update basic properties
             currentBuilding.requiredConstructionPoints = (int)numRequiredConstructionPoints.Value;
             currentBuilding.maxLevel = (int)numMaxLevel.Value;
+            currentBuilding.requiredKeepLevel = (int)numRequiredKeepLevel.Value;
+            currentBuilding.isEssential = isEssentialCheckbox.Checked;
 
             // Update skills
             string primary = NormalizeSkillSelection(primarySkillCombo);
@@ -619,21 +694,7 @@ namespace DNDStrongholdApp.Forms
                 currentBuilding.productionScaling.Add(levelScaling);
             }
 
-            // Update upkeep scaling
-            currentBuilding.upkeepScaling = new List<LevelUpkeepValue>();
-            foreach (DataGridViewRow row in dgvUpkeepScaling.Rows)
-            {
-                if (row.IsNewRow) continue;
-                if (row.Cells[0].Value != null && row.Cells[1].Value != null && row.Cells[2].Value != null)
-                {
-                    currentBuilding.upkeepScaling.Add(new LevelUpkeepValue
-                    {
-                        level = Convert.ToInt32(row.Cells[0].Value),
-                        resourceType = row.Cells[1].Value.ToString(),
-                        baseValue = Convert.ToInt32(row.Cells[2].Value)
-                    });
-                }
-            }
+            WriteUpkeepFromGrids(currentBuilding);
 
             // Update construction costs
             currentBuilding.constructionCost.Clear();
@@ -846,9 +907,15 @@ namespace DNDStrongholdApp.Forms
             var building = currentBuilding;
             if (building == null) return;
 
-            building.upkeepScaling.Clear();
+            WriteUpkeepFromGrids(building);
+        }
+
+        private void WriteUpkeepFromGrids(BuildingInfo building)
+        {
+            building.upkeepScaling = new List<LevelUpkeepValue>();
             foreach (DataGridViewRow row in dgvUpkeepScaling.Rows)
             {
+                if (row.IsNewRow) continue;
                 if (row.Cells[0].Value != null && row.Cells[1].Value != null && row.Cells[2].Value != null)
                 {
                     building.upkeepScaling.Add(new LevelUpkeepValue
@@ -858,6 +925,23 @@ namespace DNDStrongholdApp.Forms
                         baseValue = Convert.ToInt32(row.Cells[2].Value)
                     });
                 }
+            }
+
+            building.productionUpkeepScaling = new List<ProductionUpkeepValue>();
+            foreach (DataGridViewRow row in dgvProductionUpkeep.Rows)
+            {
+                if (row.IsNewRow) continue;
+                if (row.Cells[0].Value == null || row.Cells[1].Value == null || row.Cells[2].Value == null || row.Cells[3].Value == null)
+                    continue;
+                int perWorkers = Convert.ToInt32(row.Cells[3].Value);
+                if (perWorkers < 1) continue;
+                building.productionUpkeepScaling.Add(new ProductionUpkeepValue
+                {
+                    level = Convert.ToInt32(row.Cells[0].Value),
+                    resourceType = row.Cells[1].Value.ToString(),
+                    amount = Convert.ToInt32(row.Cells[2].Value),
+                    perWorkers = perWorkers
+                });
             }
         }
 

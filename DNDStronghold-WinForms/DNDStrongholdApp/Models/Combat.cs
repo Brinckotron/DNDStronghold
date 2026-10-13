@@ -114,10 +114,10 @@ namespace DNDStrongholdApp.Models
         {
             return tier switch
             {
-                RaidFrequencyTier.VeryRare => 3,
-                RaidFrequencyTier.Rare => 5,
-                RaidFrequencyTier.Occasional => 7,
-                RaidFrequencyTier.Frequent => 10,
+                RaidFrequencyTier.VeryRare => 2,
+                RaidFrequencyTier.Rare => 3,
+                RaidFrequencyTier.Occasional => 5,
+                RaidFrequencyTier.Frequent => 7,
                 RaidFrequencyTier.Custom => Math.Clamp(customPercent, 0, 100),
                 _ => 7
             };
@@ -136,6 +136,8 @@ namespace DNDStrongholdApp.Models
             };
         }
 
+        // Old saves stored 3 / 5 / 7 / 10 before the tiers moved to 2 / 3 / 5 / 7.
+        // Those old numbers only identify which tier the save was on.
         public static RaidFrequencyTier FromLegacyPercent(int percent)
         {
             return percent switch
@@ -223,7 +225,7 @@ namespace DNDStrongholdApp.Models
                 Name = "Magic Missile",
                 SpellPointCost = 1,
                 RequiredArcana = 1,
-                Effect = "Adds 1 damage against the attackers this round."
+                Effect = "A bolt of force finds one of the attackers and wounds them."
             },
             new DefenderSpellDefinition
             {
@@ -231,7 +233,7 @@ namespace DNDStrongholdApp.Models
                 Name = "Defensive Barrier",
                 SpellPointCost = 2,
                 RequiredArcana = 2,
-                Effect = "b, c, bb and cc do not affect the defenders this round."
+                Effect = "A ward turns aside the raiders' lesser blows. Only their surest strikes still find the defenders."
             },
             new DefenderSpellDefinition
             {
@@ -239,7 +241,7 @@ namespace DNDStrongholdApp.Models
                 Name = "Mass Debuff",
                 SpellPointCost = 3,
                 RequiredArcana = 3,
-                Effect = "Attackers roll the d100 twice and take the lowest result."
+                Effect = "The attackers falter. Roll their d100 twice and keep the lower result."
             },
             new DefenderSpellDefinition
             {
@@ -247,7 +249,7 @@ namespace DNDStrongholdApp.Models
                 Name = "Fireball",
                 SpellPointCost = 3,
                 RequiredArcana = 3,
-                Effect = "Adds 1 casualty plus aa, bb and cc to the attackers this round."
+                Effect = "A blast of fire tears through the raiders and wounds several of them."
             }
         };
 
@@ -286,8 +288,8 @@ namespace DNDStrongholdApp.Models
         public string Id { get; set; } = Guid.NewGuid().ToString();
         public string Name { get; set; } = "Bandits";
         public RaidFrequencyTier Frequency { get; set; } = RaidFrequencyTier.Occasional;
-        public int CustomFrequencyPercent { get; set; } = 7;
-        public int RaidFrequencyPercent { get; set; } = 7;
+        public int CustomFrequencyPercent { get; set; } = 5;
+        public int RaidFrequencyPercent { get; set; } = 5;
         public double OutpostFrequencyMultiplier { get; set; } = 2.0;
         public FactionOutpost? Outpost { get; set; }
         public int Power { get; set; } = 2;
@@ -384,7 +386,7 @@ namespace DNDStrongholdApp.Models
             {
                 Name = "Bandits",
                 Frequency = RaidFrequencyTier.Occasional,
-                CustomFrequencyPercent = 7,
+                CustomFrequencyPercent = 5,
                 OutpostFrequencyMultiplier = 2.0,
                 Outpost = null,
                 Power = 2,
@@ -466,10 +468,10 @@ namespace DNDStrongholdApp.Models
 
         public static string Effect(HeroicAct act) => act switch
         {
-            HeroicAct.Rally => "After a lost d100 comparison, reroll the defenders' die before casualties are worked out.",
-            HeroicAct.Interpose => "Take a projected hit in place of another NPC. The same blow lands on the hero.",
-            HeroicAct.StrikeTrue => "Deal 1 damage to a chosen raider before the round is calculated.",
-            HeroicAct.HoldTheLine => "Step defender casualty dice down one grade (a→b, b→c, c ignored; aa→bb, bb→cc, cc ignored). The raiders gain no ground this round.",
+            HeroicAct.Rally => "When the defenders are losing the clash, a hero steadies them. Reroll the defender d100 before the wounds are counted.",
+            HeroicAct.Interpose => "A hero steps into a blow meant for someone else and takes it themselves.",
+            HeroicAct.StrikeTrue => "A hero singles out one raider and wounds them before the clash is decided.",
+            HeroicAct.HoldTheLine => "The defenders brace. Fewer of them fall, and the raiders gain no ground this round. People can still die.",
             _ => string.Empty
         };
     }

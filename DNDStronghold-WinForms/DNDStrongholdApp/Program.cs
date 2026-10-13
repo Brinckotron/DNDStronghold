@@ -1,6 +1,8 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using DNDStrongholdApp.Services;
 
 namespace DNDStrongholdApp;
 
@@ -21,9 +23,22 @@ static class Program
         //   d  — debug message boxes during startup
         //   p  — load TestStrongholdData.json
         //   p1 — same as p, then advance to week 4 with history and ongoing work
+        //   sim — load the test stronghold and play to week 30 without DM Mode
         DebugMode = args.Contains("d");
         PlaythroughMode = args.Contains("p1");
-        TestMode = args.Contains("p") || PlaythroughMode;
+        bool simulate = args.Contains("sim");
+        TestMode = args.Contains("p") || PlaythroughMode || simulate;
+
+        if (simulate)
+        {
+            var game = GameStateService.GetInstance();
+            string report = PlayerSimulation.Run(game, targetWeek: 30);
+            string reportPath = Path.Combine(AppContext.BaseDirectory, "sim-week30.txt");
+            File.WriteAllText(reportPath, report);
+            Console.WriteLine(report);
+            Console.WriteLine(reportPath);
+            return;
+        }
 
         try
         {

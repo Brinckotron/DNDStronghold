@@ -799,37 +799,13 @@ namespace DNDStrongholdApp.Models
                     if (assignedNPCs.Count == 0)
                         return upkeep;
 
-                    var level = Level;
-                    var upkeepAtLevel = buildingInfo.upkeepScaling?.Where(u => u.level == level)
-                        ?? Enumerable.Empty<LevelUpkeepValue>();
-                    
-                    // Calculate worker salaries
-                    int totalSalaries = assignedNPCs.Sum(Services.UpkeepService.WorkerSalary);
-                    
-                    foreach (var up in upkeepAtLevel)
+                    foreach (var component in GetFunctionalUpkeep(buildingInfo, assignedNPCs))
                     {
-                        int totalUpkeep = up.baseValue;
-                        
-                        // Add worker salaries to Gold upkeep
-                        if (up.resourceType == "Gold")
-                        {
-                            totalUpkeep += totalSalaries;
-                        }
-                        
+                        if (component.Total <= 0) continue;
                         upkeep.Add(new ResourceCost
                         {
-                            ResourceType = (ResourceType)Enum.Parse(typeof(ResourceType), up.resourceType),
-                            Amount = totalUpkeep
-                        });
-                    }
-                    
-                    // If there are workers but no Gold upkeep entry, add salary-only upkeep
-                    if (totalSalaries > 0 && !upkeepAtLevel.Any(u => u.resourceType == "Gold"))
-                    {
-                        upkeep.Add(new ResourceCost
-                        {
-                            ResourceType = ResourceType.Gold,
-                            Amount = totalSalaries
+                            ResourceType = (ResourceType)Enum.Parse(typeof(ResourceType), component.ResourceType),
+                            Amount = component.Total
                         });
                     }
                 }
@@ -871,6 +847,53 @@ namespace DNDStrongholdApp.Models
             }
             
             return upkeep;
+        }
+
+        // Base upkeep, production upkeep, and salaries for a staffed functional building.
+        public List<UpkeepComponent> GetFunctionalUpkeep(BuildingInfo buildingInfo, List<NPC> assignedNPCs)
+        {
+            var components = new List<UpkeepComponent>();
+            if (buildingInfo == null || assignedNPCs == null || assignedNPCs.Count == 0)
+                return components;
+
+            int workers = assignedNPCs.Count;
+            int salaries = assignedNPCs.Sum(Services.UpkeepService.WorkerSalary);
+            var byResource = new Dictionary<string, UpkeepComponent>(StringComparer.OrdinalIgnoreCase);
+
+            UpkeepComponent Bucket(string resourceType)
+            {
+                if (!byResource.TryGetValue(resourceType, out var component))
+                {
+                    component = new UpkeepComponent { ResourceType = resourceType };
+                    byResource[resourceType] = component;
+                }
+                return component;
+            }
+
+            foreach (var up in buildingInfo.upkeepScaling?.Where(u => u.level == Level) ?? Enumerable.Empty<LevelUpkeepValue>())
+            {
+                if (up.baseValue <= 0 || string.IsNullOrWhiteSpace(up.resourceType)) continue;
+                Bucket(up.resourceType).Base += up.baseValue;
+            }
+
+            foreach (var prod in buildingInfo.productionUpkeepScaling?.Where(u => u.level == Level) ?? Enumerable.Empty<ProductionUpkeepValue>())
+            {
+                int cost = prod.CostFor(workers);
+                if (cost <= 0 || string.IsNullOrWhiteSpace(prod.resourceType)) continue;
+                var component = Bucket(prod.resourceType);
+                component.Production += cost;
+                component.ProductionRate = string.IsNullOrEmpty(component.ProductionRate)
+                    ? prod.RateText
+                    : $"{component.ProductionRate}, {prod.RateText}";
+            }
+
+            if (salaries > 0)
+                Bucket("Gold").Salaries += salaries;
+
+            return byResource.Values
+                .OrderBy(c => c.ResourceType == "Gold" ? 0 : 1)
+                .ThenBy(c => c.ResourceType)
+                .ToList();
         }
 
         // Start construction if workers are assigned
@@ -1196,9 +1219,12 @@ namespace DNDStrongholdApp.Models
         public string type { get; set; } = string.Empty;
         public int requiredConstructionPoints { get; set; }
         public int maxLevel { get; set; } = 1;
+        // The Keep must already be at least this level before the building can be raised. 1 is the starting Keep.
+        public int requiredKeepLevel { get; set; } = 1;
         public List<WorkerSlotsScaling> workerSlotsScaling { get; set; } = new List<WorkerSlotsScaling>();
         public List<LevelResourceValue> productionScaling { get; set; } = new List<LevelResourceValue>();
         public List<LevelUpkeepValue> upkeepScaling { get; set; } = new List<LevelUpkeepValue>();
+        public List<ProductionUpkeepValue> productionUpkeepScaling { get; set; } = new List<ProductionUpkeepValue>();
         public List<WorkerBonusInfo> workerProductionBonus { get; set; } = new List<WorkerBonusInfo>();
         public List<ResourceCostInfo> constructionCost { get; set; } = new List<ResourceCostInfo>();
         public List<DefenseScaling> defenseScaling { get; set; } = new List<DefenseScaling>();
@@ -1246,6 +1272,45 @@ namespace DNDStrongholdApp.Models
         public int level { get; set; }
         public string resourceType { get; set; } = string.Empty;
         public int baseValue { get; set; }
+    }
+
+    // A material cost that scales with assigned workers. amount per perWorkers
+    // workers, rounded up. perWorkers of 1 is "per worker".
+    public class ProductionUpkeepValue
+    {
+        public int level { get; set; }
+        public string resourceType { get; set; } = string.Empty;
+        public int amount { get; set; }
+        public int perWorkers { get; set; } = 1;
+
+        public int CostFor(int workerCount)
+        {
+            if (workerCount <= 0 || amount <= 0 || perWorkers <= 0) return 0;
+            return (int)Math.Ceiling(workerCount * (double)amount / perWorkers);
+        }
+
+        public string RateText => perWorkers <= 1
+            ? $"{amount} per worker"
+            : $"{amount} per {perWorkers} workers";
+    }
+
+    public class UpkeepComponent
+    {
+        public string ResourceType { get; set; } = string.Empty;
+        public int Base { get; set; }
+        public int Production { get; set; }
+        public string ProductionRate { get; set; } = string.Empty;
+        public int Salaries { get; set; }
+        public int Total => Base + Production + Salaries;
+
+        public string Describe()
+        {
+            var parts = new List<string>();
+            if (Base > 0) parts.Add($"Base upkeep[{Base}]");
+            if (Production > 0) parts.Add($"Production upkeep[{ProductionRate}]");
+            if (Salaries > 0) parts.Add($"Salaries[{Salaries}]");
+            return string.Join(" + ", parts);
+        }
     }
 
     public class WorkerBonusInfo

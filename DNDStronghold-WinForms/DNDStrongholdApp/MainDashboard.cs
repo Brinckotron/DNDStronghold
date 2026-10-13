@@ -179,9 +179,17 @@ public partial class MainDashboard : Form
                 editor.ShowDialog(this);
             }
         };
+        ToolStripMenuItem availableBuildingsItem = new ToolStripMenuItem("Available Buildings");
+        availableBuildingsItem.Click += (s, e) =>
+        {
+            if (_stronghold == null) return;
+            using var dialog = new Forms.AvailableBuildingsDialog(_stronghold);
+            dialog.ShowDialog(this);
+        };
         ToolStripMenuItem triggerRaidItem = new ToolStripMenuItem("Trigger Raid");
         triggerRaidItem.Click += TriggerRaidItem_Click;
         toolsMenu.DropDownItems.Add(factionEditorItem);
+        toolsMenu.DropDownItems.Add(availableBuildingsItem);
         toolsMenu.DropDownItems.Add(triggerRaidItem);
 
         var dmToolsSeparator = new ToolStripSeparator();
@@ -190,6 +198,7 @@ public partial class MainDashboard : Form
         _dmToolMenuItems.Add(buildingDataEditorItem);
         _dmToolMenuItems.Add(tradeDataEditorItem);
         _dmToolMenuItems.Add(factionEditorItem);
+        _dmToolMenuItems.Add(availableBuildingsItem);
         _dmToolMenuItems.Add(triggerRaidItem);
         _dmToolMenuItems.Add(dmToolsSeparator);
 
@@ -1724,21 +1733,6 @@ public partial class MainDashboard : Form
         // Add items for each building
         foreach (var building in _stronghold.Buildings)
         {
-            string stateText = building.ConstructionStatus.ToString();
-            if (building.ConstructionStatus == BuildingStatus.UnderConstruction ||
-                building.ConstructionStatus == BuildingStatus.Repairing ||
-                building.ConstructionStatus == BuildingStatus.Upgrading)
-            {
-                if (building.GetTotalAssignedWorkers() == 0)
-                {
-                    stateText += " (No Workers)";
-                }
-                else
-            {
-                stateText += $" ({building.ConstructionProgress}%, {building.ConstructionTimeRemaining}w)";
-                }
-            }
-
             ListViewItem item = new ListViewItem(building.Name);
             item.SubItems.Add(building.TypeName);
             
@@ -1751,7 +1745,7 @@ public partial class MainDashboard : Form
             }
             item.SubItems.Add(workerText);
             
-            item.SubItems.Add(stateText);
+            item.SubItems.Add(FormatBuildingState(building));
             item.SubItems.Add($"{building.Condition}%");
             item.SubItems.Add(building.Level.ToString());
             item.Tag = building.Id;
@@ -3199,6 +3193,29 @@ public partial class MainDashboard : Form
         }
     }
 
+    private string FormatBuildingState(Building building)
+    {
+        string stateText = building.ConstructionStatus.ToString();
+        bool inProgress = building.ConstructionStatus == BuildingStatus.UnderConstruction
+            || building.ConstructionStatus == BuildingStatus.Repairing
+            || building.ConstructionStatus == BuildingStatus.Upgrading;
+        bool planningWithMagic = building.ConstructionStatus == BuildingStatus.Planning
+            && MagicService.PledgedPoints(building) > 0;
+
+        if (!inProgress && !planningWithMagic)
+            return stateText;
+
+        if (building.GetTotalAssignedWorkers() == 0)
+            return stateText + " (No Workers)";
+
+        int weeks = MagicService.EstimatedWeeksRemaining(building, _stronghold);
+        string weeksText = weeks == int.MaxValue ? "stalled" : $"{weeks}w";
+        if (planningWithMagic)
+            return $"{stateText} (~{weeksText})";
+
+        return $"{stateText} ({building.ConstructionProgress}%, {weeksText})";
+    }
+
     private void RefreshBuildingsTab()
     {
         var buildingsListView = FindControl<ListView>(_tabControl.TabPages[1], "BuildingsListView");
@@ -3209,21 +3226,6 @@ public partial class MainDashboard : Form
 
         foreach (var building in _stronghold.Buildings)
         {
-            string stateText = building.ConstructionStatus.ToString();
-            if (building.ConstructionStatus == BuildingStatus.UnderConstruction ||
-                building.ConstructionStatus == BuildingStatus.Repairing ||
-                building.ConstructionStatus == BuildingStatus.Upgrading)
-            {
-                if (building.GetTotalAssignedWorkers() == 0)
-                {
-                    stateText += " (No Workers)";
-                }
-                else
-            {
-                stateText += $" ({building.ConstructionProgress}%, {building.ConstructionTimeRemaining}w)";
-                }
-            }
-
             ListViewItem item = new ListViewItem(building.Name);
             item.SubItems.Add(building.TypeName);
             
@@ -3236,7 +3238,7 @@ public partial class MainDashboard : Form
             }
             item.SubItems.Add(workerText);
             
-            item.SubItems.Add(stateText);
+            item.SubItems.Add(FormatBuildingState(building));
             item.SubItems.Add($"{building.Condition}%");
             item.SubItems.Add(building.Level.ToString());
             item.Tag = building.Id;
@@ -5142,62 +5144,34 @@ public partial class MainDashboard : Form
                             
                             if (buildingInfo != null)
                             {
-                                // Calculate total regular worker salaries (match CalculateUpkeep: skill/2)
-                                int totalSalaries = assignedNPCs.Sum(worker => 
-                                    Math.Max(1, (int)Math.Ceiling((worker.Skills.Any() ? worker.Skills.Max(s => s.Level) : 1) / 2.0)));
-
-                                // Get all upkeep values for current level
-                                var upkeepAtLevel = buildingInfo.upkeepScaling.Where(u => u.level == building.Level).ToList();
-                                
-                                // If we have workers but no Gold upkeep entry, add one
-                                if (totalSalaries > 0 && !upkeepAtLevel.Any(u => u.resourceType == "Gold"))
+                                foreach (var component in building.GetFunctionalUpkeep(buildingInfo, assignedNPCs))
                                 {
-                                    upkeepAtLevel.Add(new LevelUpkeepValue { level = building.Level, resourceType = "Gold", baseValue = 0 });
-                                }
+                                    if (component.Total <= 0) continue;
 
-                                // Sort to ensure Gold is always first if present
-                                upkeepAtLevel = upkeepAtLevel.OrderBy(u => u.resourceType == "Gold" ? 0 : 1).ToList();
-                                
-                                // Add resource header rows
-                                foreach (var upkeep in upkeepAtLevel)
-                                {
-                                    if (upkeep.resourceType == "Gold")
+                                    var headerItem = new ListViewItem(component.ResourceType);
+                                    headerItem.SubItems.Add("Total");
+                                    headerItem.SubItems.Add(component.Total.ToString());
+                                    headerItem.SubItems.Add(component.Describe());
+                                    headerItem.BackColor = Color.LightGray;
+                                    headerItem.Font = new Font(upkeepListView.Font, FontStyle.Bold);
+                                    upkeepListView.Items.Add(headerItem);
+
+                                    if (component.Salaries <= 0) continue;
+
+                                    foreach (var worker in assignedNPCs)
                                     {
-                                        var headerItem = new ListViewItem("Gold");
-                                        headerItem.SubItems.Add("Total");
-                                        headerItem.SubItems.Add((upkeep.baseValue + totalSalaries).ToString());
-                                        headerItem.SubItems.Add(upkeep.baseValue > 0 ? 
-                                            $"Base upkeep[{upkeep.baseValue}] + Salaries[{totalSalaries}]" :
-                                            $"Salaries[{totalSalaries}]");
-                                        headerItem.BackColor = Color.LightGray;
-                                        headerItem.Font = new Font(upkeepListView.Font, FontStyle.Bold);
-                                        upkeepListView.Items.Add(headerItem);
+                                        int salary = UpkeepService.WorkerSalary(worker);
+                                        var highestSkill = worker.Skills.Any()
+                                            ? worker.Skills.OrderByDescending(s => s.Level).First()
+                                            : null;
 
-                                        // Add regular worker rows
-                                        foreach (var worker in assignedNPCs)
-                                        {
-                                            int salary = Math.Max(1, (int)Math.Ceiling((worker.Skills.Any() ? worker.Skills.Max(s => s.Level) : 1) / 2.0));
-                                            var highestSkill = worker.Skills.Any() ? 
-                                                worker.Skills.OrderByDescending(s => s.Level).First() : null;
-
-                                            var salaryItem = new ListViewItem("");  // Empty resource column
-                                            salaryItem.SubItems.Add(worker.Name);
-                                            salaryItem.SubItems.Add(salary.ToString());
-                                            salaryItem.SubItems.Add(highestSkill != null ? 
-                                                $"{highestSkill.Name} ({highestSkill.Level})" : 
-                                                "No Skills (1)");
-                                            upkeepListView.Items.Add(salaryItem);
-                                        }
-                                    }
-                                    else
-                                    {
-                                        var headerItem = new ListViewItem(upkeep.resourceType);
-                                        headerItem.SubItems.Add("Total");
-                                        headerItem.SubItems.Add(upkeep.baseValue.ToString());
-                                        headerItem.SubItems.Add($"Base upkeep[{upkeep.baseValue}]");
-                                        headerItem.BackColor = Color.LightGray;
-                                        headerItem.Font = new Font(upkeepListView.Font, FontStyle.Bold);
-                                        upkeepListView.Items.Add(headerItem);
+                                        var salaryItem = new ListViewItem("");
+                                        salaryItem.SubItems.Add(worker.Name);
+                                        salaryItem.SubItems.Add(salary.ToString());
+                                        salaryItem.SubItems.Add(highestSkill != null
+                                            ? $"{highestSkill.Name} ({highestSkill.Level})"
+                                            : "No Skills (1)");
+                                        upkeepListView.Items.Add(salaryItem);
                                     }
                                 }
                             }
@@ -5289,31 +5263,10 @@ public partial class MainDashboard : Form
                             
                             if (buildingInfo != null)
                             {
-                                // Calculate total regular worker salaries (match CalculateUpkeep: skill/2)
-                                int totalSalaries = assignedNPCs.Sum(worker => 
-                                    Math.Max(1, (int)Math.Ceiling((worker.Skills.Any() ? worker.Skills.Max(s => s.Level) : 1) / 2.0)));
-
-                                // Get all upkeep values for current level
-                                var upkeepAtLevel = buildingInfo.upkeepScaling.Where(u => u.level == building.Level).ToList();
-                                
-                                // If we have workers but no Gold upkeep entry, add one
-                                if (totalSalaries > 0 && !upkeepAtLevel.Any(u => u.resourceType == "Gold"))
+                                foreach (var component in building.GetFunctionalUpkeep(buildingInfo, assignedNPCs))
                                 {
-                                    upkeepAtLevel.Add(new LevelUpkeepValue { level = building.Level, resourceType = "Gold", baseValue = 0 });
-                                }
-
-                                // Sort to ensure Gold is always first if present
-                                upkeepAtLevel = upkeepAtLevel.OrderBy(u => u.resourceType == "Gold" ? 0 : 1).ToList();
-                                
-                                // Add each resource upkeep to summary
-                                foreach (var upkeep in upkeepAtLevel)
-                                {
-                                    int totalUpkeep = upkeep.baseValue;
-                                    if (upkeep.resourceType == "Gold")
-                                    {
-                                        totalUpkeep += totalSalaries;
-                                    }
-                                    summaryParts.Add($"{upkeep.resourceType}: -{totalUpkeep}/week");
+                                    if (component.Total <= 0) continue;
+                                    summaryParts.Add($"{component.ResourceType}: -{component.Total}/week");
                                 }
                             }
                         }
@@ -5366,29 +5319,7 @@ public partial class MainDashboard : Form
                 
                 // Update status with progress and time if applicable
                 if (buildingStatusValue != null)
-                {
-                    string statusText = building.ConstructionStatus.ToString();
-                    if (building.ConstructionStatus == BuildingStatus.UnderConstruction ||
-                        building.ConstructionStatus == BuildingStatus.Repairing ||
-                        building.ConstructionStatus == BuildingStatus.Upgrading)
-                    {
-                        if (building.GetTotalAssignedWorkers() == 0)
-                        {
-                            statusText += " (No Workers)";
-                        }
-                        else
-                        {
-                            statusText += $" ({building.ConstructionProgress}%)";
-                        }
-
-                        int pledged = MagicService.PledgedPoints(building);
-                        if (pledged > 0)
-                        {
-                            statusText += $" +{pledged} magic next week";
-                        }
-                    }
-                    buildingStatusValue.Text = statusText;
-                }
+                    buildingStatusValue.Text = FormatBuildingState(building);
 
                 UpdateMagicAssistRow(building);
 

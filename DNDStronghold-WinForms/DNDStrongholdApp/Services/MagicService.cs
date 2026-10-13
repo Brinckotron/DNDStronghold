@@ -232,6 +232,27 @@ namespace DNDStrongholdApp.Services
             return PledgedIncrements(building) * PointsPerIncrement;
         }
 
+        // Weeks until the work finishes. Pledged magic is a one-week burst, so it
+        // counts on the next tick only; later weeks are workers alone.
+        public static int EstimatedWeeksRemaining(Building building, Stronghold stronghold)
+        {
+            if (building == null) return 0;
+
+            int remaining = building.RequiredConstructionPoints - building.CurrentConstructionPoints;
+            if (remaining <= 0) return 0;
+
+            int weekly = WorkerConstructionPoints(building, stronghold);
+            int firstWeek = weekly + PledgedPoints(building);
+            if (firstWeek <= 0) return int.MaxValue;
+            if (remaining <= firstWeek) return 1;
+            if (weekly <= 0) return int.MaxValue;
+
+            int after = remaining - firstWeek;
+            int weeks = 1 + after / weekly;
+            if (after % weekly != 0) weeks++;
+            return weeks;
+        }
+
         // Same formula UpdateConstructionProgress uses, including Planning buildings
         // that have not started the weekly tick yet.
         public static int WorkerConstructionPoints(Building building, Stronghold stronghold)

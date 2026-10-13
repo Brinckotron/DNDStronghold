@@ -171,23 +171,48 @@ namespace DNDStrongholdApp.Forms
                         var currentUp = currentUpkeep.FirstOrDefault(c => c.resourceType == nextUp.resourceType);
                         if (currentUp == null)
                         {
-                            // New upkeep resource
                             Label upkeepLabel = new Label
                             {
-                                Text = $"{nextUp.resourceType} upkeep: 0 → {nextUp.baseValue} (New!)",
+                                Text = $"{nextUp.resourceType} base upkeep: 0 → {nextUp.baseValue} (New!)",
                                 AutoSize = true
                             };
                             effectsPanel.Controls.Add(upkeepLabel);
                         }
                         else if (nextUp.baseValue != currentUp.baseValue)
                         {
-                            // Changed upkeep value
                             Label upkeepLabel = new Label
                             {
-                                Text = $"{nextUp.resourceType} upkeep: {currentUp.baseValue} → {nextUp.baseValue}",
+                                Text = $"{nextUp.resourceType} base upkeep: {currentUp.baseValue} → {nextUp.baseValue}",
                                 AutoSize = true
                             };
                             effectsPanel.Controls.Add(upkeepLabel);
+                        }
+                    }
+
+                    var currentProductionUpkeep = buildingInfo.productionUpkeepScaling?
+                        .Where(u => u.level == _building.Level)
+                        .ToList() ?? new List<ProductionUpkeepValue>();
+                    var nextProductionUpkeep = buildingInfo.productionUpkeepScaling?
+                        .Where(u => u.level == _building.Level + 1)
+                        .ToList() ?? new List<ProductionUpkeepValue>();
+                    foreach (var nextProdUp in nextProductionUpkeep)
+                    {
+                        var currentProdUp = currentProductionUpkeep.FirstOrDefault(c => c.resourceType == nextProdUp.resourceType);
+                        if (currentProdUp == null)
+                        {
+                            effectsPanel.Controls.Add(new Label
+                            {
+                                Text = $"{nextProdUp.resourceType} production upkeep: {nextProdUp.RateText} (New!)",
+                                AutoSize = true
+                            });
+                        }
+                        else if (nextProdUp.amount != currentProdUp.amount || nextProdUp.perWorkers != currentProdUp.perWorkers)
+                        {
+                            effectsPanel.Controls.Add(new Label
+                            {
+                                Text = $"{nextProdUp.resourceType} production upkeep: {currentProdUp.RateText} → {nextProdUp.RateText}",
+                                AutoSize = true
+                            });
                         }
                     }
 

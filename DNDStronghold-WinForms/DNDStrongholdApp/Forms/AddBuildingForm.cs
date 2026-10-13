@@ -81,7 +81,9 @@ namespace DNDStrongholdApp.Forms
             };
             // Load building types from BuildingTypeService (excluding central buildings like Keep)
             var buildingTypeService = BuildingTypeService.GetInstance();
-            var availableTypes = buildingTypeService.GetAvailableBuildingTypesExcludingCentral();
+            var availableTypes = buildingTypeService.GetAvailableBuildingTypesExcludingCentral()
+                .Where(t => _stronghold.OffersBuildingType(t))
+                .ToList();
             _buildingTypeComboBox.Items.AddRange(availableTypes.ToArray());
             _buildingTypeComboBox.SelectedIndexChanged += BuildingType_SelectedIndexChanged;
 
@@ -361,6 +363,13 @@ namespace DNDStrongholdApp.Forms
             
             // Set description
             _descriptionTextBox.Text = GetBuildingDescription(selectedType);
+            int requiredKeep = BuildingTypeService.GetInstance().RequiredKeepLevel(selectedType);
+            if (requiredKeep > 1)
+            {
+                int have = _stronghold.EstablishedKeepLevel();
+                _descriptionTextBox.AppendText(
+                    $"\r\n\r\nRequires Keep level {requiredKeep}. The Keep is level {have}.");
+            }
 
             // Create temporary building to get costs
             var tempBuilding = new Building(selectedType);
@@ -423,7 +432,9 @@ namespace DNDStrongholdApp.Forms
             bool ignoreCosts = _gameStateService.DMMode
                 && _ignoreCostsCheck != null
                 && _ignoreCostsCheck.Checked;
-            _addButton.Enabled = ignoreCosts || HasEnoughResources();
+            string selectedType = _buildingTypeComboBox.SelectedItem.ToString();
+            bool keepAllows = _gameStateService.DMMode || _stronghold.KeepAllows(selectedType);
+            _addButton.Enabled = keepAllows && (ignoreCosts || HasEnoughResources());
         }
 
         private string GetBuildingDescription(BuildingType type)
@@ -504,6 +515,19 @@ namespace DNDStrongholdApp.Forms
                 && _ignoreCostsCheck != null
                 && _ignoreCostsCheck.Checked;
 
+            if (!_stronghold.OffersBuildingType(selectedType))
+            {
+                MessageBox.Show("That building is not available in this stronghold.", "Add Building",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (!_gameStateService.DMMode && !_stronghold.KeepAllows(selectedType))
+            {
+                int requiredKeep = BuildingTypeService.GetInstance().RequiredKeepLevel(selectedType);
+                MessageBox.Show($"The Keep must be level {requiredKeep} before a {selectedType} can be raised.",
+                    "Add Building", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
             if (!_gameStateService.AddBuildingAndDeductCosts(building, ignoreCosts))
             {
                 MessageBox.Show("Failed to add building: Insufficient resources", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);

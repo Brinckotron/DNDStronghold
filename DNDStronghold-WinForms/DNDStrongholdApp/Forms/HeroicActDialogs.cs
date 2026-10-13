@@ -32,7 +32,7 @@ namespace DNDStrongholdApp.Forms
 
             var intro = new Label
             {
-                Text = "A hero can Strike True now, before this round is calculated. 1 damage to a chosen raider. This spends their act for the raid.",
+                Text = "A hero can Strike True now, before the clash is decided, and wound one chosen raider. This spends their act for the raid.",
                 Location = new Point(16, 12),
                 Size = new Size(410, 48)
             };
@@ -106,7 +106,7 @@ namespace DNDStrongholdApp.Forms
                      + $"Attackers {preview.Result.AttackerRoll} + {preview.Strength} = {preview.Result.AttackerTotal}.  "
                      + $"Defenders {preview.Result.DefenderRoll} + {preview.Defense} = {preview.Result.DefenderTotal}.\n"
                      + $"{preview.ComparisonLine()}\n"
-                     + "A hero can Rally: reroll the defender d100 before casualties.",
+                     + "A hero can Rally: reroll the defender d100 before the wounds are counted.",
                 Location = new Point(16, 12),
                 Size = new Size(430, 80)
             };
@@ -179,9 +179,9 @@ namespace DNDStrongholdApp.Forms
             var intro = new Label
             {
                 Text = $"{preview.ComparisonLine()}\n"
-                     + "A hero can Hold the Line before casualties are rolled: defender dice "
-                     + "step down (a→b, b→c, c ignored; aa→bb, bb→cc, cc ignored), and the "
-                     + "raiders gain no ground this round. People can still die.",
+                     + "A hero can Hold the Line before the wounds are counted. The defenders "
+                     + "brace: fewer of them fall, and the raiders gain no ground this round. "
+                     + "People can still die.",
                 Location = new Point(16, 12),
                 Size = new Size(450, 90)
             };
@@ -244,8 +244,8 @@ namespace DNDStrongholdApp.Forms
             var intro = new Label
             {
                 Text = preview.ComparisonLine()
-                     + " Casualties have been worked out but not yet applied.\n"
-                     + "A hero may Interpose: the chosen blow lands on them instead, at the same severity.",
+                     + " The blows have been chosen, but they have not yet landed.\n"
+                     + "A hero may Interpose and take one of those blows themselves.",
                 Location = new Point(16, 12),
                 Size = new Size(470, 56)
             };
@@ -259,17 +259,42 @@ namespace DNDStrongholdApp.Forms
             if (_heroBox.Items.Count > 0) _heroBox.SelectedIndex = 0;
 
             _hits.Location = new Point(16, 108);
-            _hits.Size = new Size(464, 180);
+            _hits.Size = new Size(464, 150);
             foreach (var hit in preview.DefenderCasualties)
                 _hits.Items.Add(hit.Note);
             int firstSaveable = preview.DefenderCasualties.FindIndex(h => h.IsMeaningful);
             if (firstSaveable >= 0) _hits.SelectedIndex = firstSaveable;
 
-            var interpose = new Button { Text = "Interpose", Location = new Point(16, 304), Size = new Size(110, 30) };
+            var result = new Label
+            {
+                Location = new Point(16, 266),
+                Size = new Size(470, 48),
+                Visible = false
+            };
+
+            var interpose = new Button { Text = "Interpose", Location = new Point(16, 322), Size = new Size(110, 30) };
+            var skip = new Button
+            {
+                Text = "Stand aside",
+                Location = new Point(380, 322),
+                Size = new Size(100, 30),
+                DialogResult = DialogResult.Cancel
+            };
+            var continueButton = new Button
+            {
+                Text = "Continue",
+                Location = new Point(380, 322),
+                Size = new Size(100, 30),
+                Visible = false
+            };
+            bool interposed = false;
+
             interpose.Click += (_, _) =>
             {
+                if (interposed) return;
                 if (_heroBox.SelectedIndex < 0 || _hits.SelectedIndex < 0) return;
-                var hit = preview.DefenderCasualties[_hits.SelectedIndex];
+                int index = _hits.SelectedIndex;
+                var hit = preview.DefenderCasualties[index];
                 var hero = _heroes[_heroBox.SelectedIndex];
                 if (!hit.IsMeaningful || hit.Npc.Id == hero.Id)
                 {
@@ -278,27 +303,59 @@ namespace DNDStrongholdApp.Forms
                     return;
                 }
 
+                string saved = hit.Npc.Name;
+                if (!preview.Interpose(index, hero))
+                    return;
+
                 ChosenHero = hero;
-                InterposeIndex = _hits.SelectedIndex;
+                InterposeIndex = index;
+                interposed = true;
+                _hits.Items[index] = preview.DefenderCasualties[index].Note;
+
+                result.Text = $"{hero.Name} saves {saved}.\n{DescribeHeroWound(hero.Name, preview.DefenderCasualties[index])}";
+                result.Visible = true;
+                _heroBox.Enabled = false;
+                _hits.Enabled = false;
+                interpose.Visible = false;
+                skip.Visible = false;
+                continueButton.Visible = true;
+                AcceptButton = continueButton;
+                CancelButton = null;
+            };
+
+            continueButton.Click += (_, _) =>
+            {
                 DialogResult = DialogResult.OK;
                 Close();
             };
 
-            var skip = new Button
+            FormClosing += (_, _) =>
             {
-                Text = "Stand aside",
-                Location = new Point(380, 304),
-                Size = new Size(100, 30),
-                DialogResult = DialogResult.Cancel
+                if (interposed && DialogResult != DialogResult.OK)
+                    DialogResult = DialogResult.OK;
             };
 
             Controls.Add(intro);
             Controls.Add(heroLabel);
             Controls.Add(_heroBox);
             Controls.Add(_hits);
+            Controls.Add(result);
             Controls.Add(interpose);
             Controls.Add(skip);
+            Controls.Add(continueButton);
             CancelButton = skip;
+            Size = new Size(520, 430);
+        }
+
+        private static string DescribeHeroWound(string heroName, ProjectedCasualty hit)
+        {
+            return hit.Outcome switch
+            {
+                "death" => $"{heroName} takes the blow, and it kills them.",
+                "grave" => $"{heroName} takes the blow and is left gravely wounded.",
+                "light" => $"{heroName} takes the blow and is lightly wounded.",
+                _ => hit.Note
+            };
         }
     }
 }

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using DNDStrongholdApp.Services;
 
 namespace DNDStrongholdApp.Models
 {
@@ -24,8 +26,36 @@ namespace DNDStrongholdApp.Models
         public List<TradeRoute> TradeRoutes { get; set; } = new List<TradeRoute>();
         public List<TradeMarketEvent> TradeMarketEvents { get; set; } = new List<TradeMarketEvent>();
         public List<EnemyFaction> EnemyFactions { get; set; } = new List<EnemyFaction>();
+        // Null means every catalog building is offered. Once the DM saves a selection, only these types can be raised.
+        public List<string>? AvailableBuildingTypes { get; set; }
         public List<WeeklyReport> WeeklyReports { get; set; } = new List<WeeklyReport>();
         public WeeklyReport? CurrentWeeklyReport { get; set; } = null;
+
+        // A type the DM has not switched off. The Keep is always offered. A null list is an older save: everything is offered.
+        public bool OffersBuildingType(string typeName)
+        {
+            if (string.IsNullOrWhiteSpace(typeName)) return false;
+            if (BuildingTypeService.GetInstance().IsCentralBuilding(typeName)) return true;
+            if (AvailableBuildingTypes == null) return true;
+            return AvailableBuildingTypes.Any(t => string.Equals(t, typeName, StringComparison.OrdinalIgnoreCase));
+        }
+
+        // Keep level that already stands. An upgrade in progress still counts as the level it has reached.
+        public int EstablishedKeepLevel()
+        {
+            var keep = Buildings?.FirstOrDefault(b => string.Equals(b.TypeName, "Keep", StringComparison.OrdinalIgnoreCase));
+            if (keep == null) return 0;
+            if (keep.ConstructionStatus == BuildingStatus.Planning
+                || keep.ConstructionStatus == BuildingStatus.UnderConstruction)
+                return 0;
+            return Math.Max(1, keep.Level);
+        }
+
+        public bool KeepAllows(string typeName)
+        {
+            int required = BuildingTypeService.GetInstance().RequiredKeepLevel(typeName);
+            return EstablishedKeepLevel() >= required;
+        }
 
         public void EnsureCombatDefaults()
         {
