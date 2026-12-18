@@ -26,7 +26,11 @@ namespace DNDStrongholdApp.Services
             int lowestFood = Stock(stronghold, ResourceType.Food);
             int departures = 0;
             int raids = 0;
+            bool askRolls = game.AskTableRolls;
+            game.AskTableRolls = false;
 
+            try
+            {
             while (stronghold.CurrentWeek < targetWeek)
             {
                 int fromWeek = stronghold.CurrentWeek;
@@ -49,6 +53,7 @@ namespace DNDStrongholdApp.Services
 
                     game.BeginTurnJournalCapture();
                     game.AdvanceWeek();
+                    game.AutoResolvePendingEvent();
 
                     var finished = FinishReadyProjects(game, stronghold);
                     int food = Stock(stronghold, ResourceType.Food);
@@ -72,6 +77,11 @@ namespace DNDStrongholdApp.Services
                     log.AppendLine(ex.StackTrace);
                     break;
                 }
+            }
+            }
+            finally
+            {
+                game.AskTableRolls = askRolls;
             }
 
             log.AppendLine();
@@ -300,7 +310,7 @@ namespace DNDStrongholdApp.Services
             var dest = TradeDestinationService.GetInstance().GetById(destinationId);
             if (dest == null || TradeService.HasOpenRouteTo(stronghold, dest.Id))
                 return "";
-            if (stronghold.Reputation < dest.MinReputation)
+            if (TradeService.ReputationBlocks(stronghold, dest))
                 return "";
 
             var project = new GetAvailableProjectsCommand(office).Execute()
@@ -468,11 +478,19 @@ namespace DNDStrongholdApp.Services
 
         private static string FightRaidIfAny(GameStateService game, Stronghold stronghold, ref int raids)
         {
-            stronghold.EnsureCombatDefaults();
-            var party = CombatService.TryCreateWeeklyRaid(stronghold);
-            if (party == null) return "";
-            raids++;
+            var notes = new List<string>();
+            foreach (var faction in game.DrawWeeklyRaids())
+            {
+                var party = CombatService.CreateDetectedParty(stronghold, faction);
+                notes.Add(FightRaid(game, stronghold, party));
+                raids++;
+            }
+            return string.Join(" ", notes);
+        }
 
+        private static string FightRaid(GameStateService game, Stronghold stronghold, RaidingParty party)
+        {
+            game.NoteIncomingRaid(party);
             var battle = CombatService.BeginRaid(stronghold, party);
             var caster = MagicService.AvailableArcanists(stronghold)
                 .FirstOrDefault(c => c.SpellPointsRemaining >= 3);

@@ -104,6 +104,7 @@ namespace DNDStrongholdApp.Models
         Building,
         Mission,
         Event,
-        Manual
+        Manual,
+        Standing
     }
 } 

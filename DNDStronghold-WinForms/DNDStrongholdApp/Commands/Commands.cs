@@ -554,7 +554,8 @@ namespace DNDStrongholdApp.Commands
                 BonusSkills = projectInfo.bonusSkills?.Where(s => !string.IsNullOrWhiteSpace(s)).ToList()
                     ?? new List<string>(),
                 SetupPrompts = projectInfo.setupPrompts?.ToList() ?? new List<string>(),
-                SuccessYield = ParseCosts(projectInfo.successYield)
+                SuccessYield = ParseCosts(projectInfo.successYield),
+                CanRepeat = projectInfo.canRepeat
             };
 
             if (project.SetupPrompts.Count == 0)

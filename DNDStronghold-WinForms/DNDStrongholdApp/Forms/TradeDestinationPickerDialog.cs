@@ -84,7 +84,7 @@ namespace DNDStrongholdApp.Forms
             {
                 bool open = TradeService.HasOpenRouteTo(_stronghold, dest.Id);
                 bool pending = TradeService.HasPendingEstablish(_stronghold, dest.Id);
-                bool locked = _stronghold.Reputation < dest.MinReputation;
+                bool locked = TradeService.ReputationBlocks(_stronghold, dest);
                 string status = open
                     ? "Already established"
                     : pending
@@ -133,7 +133,7 @@ namespace DNDStrongholdApp.Forms
                     "Destination", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            if (_stronghold.Reputation < dest.MinReputation)
+            if (TradeService.ReputationBlocks(_stronghold, dest))
             {
                 MessageBox.Show($"Reputation {dest.MinReputation} is required for {dest.Name}.", "Destination",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);

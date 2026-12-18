@@ -51,6 +51,9 @@ namespace DNDStrongholdApp.Models
         public int Age { get; set; } = 20; // Starting age
         public bool IsAlive { get; set; } = true;
         public bool Hero { get; set; }
+        /// <summary>Hero hit points. A max of 0 means this hero is not tracked in hit points.</summary>
+        public int HitPoints { get; set; }
+        public int MaxHitPoints { get; set; }
         public bool Spellcaster { get; set; }
         public bool MagicAssist { get; set; } // Opt-in: this caster's magic can speed up building work
         public int Level { get; set; } = 1; // NPC level, starts at 1
@@ -322,7 +325,7 @@ namespace DNDStrongholdApp.Models
             return true;
         }
 
-        // Returns true if this NPC died from injuries this week.
+        // Returns true if this NPC died from sickness or injuries this week.
         public bool UpdateHealthState()
         {
             if (!IsAlive) return true;
@@ -332,7 +335,18 @@ namespace DNDStrongholdApp.Models
 
             foreach (var state in States.ToList())
             {
-                if (state.Type == NPCStateType.Sick || state.Type == NPCStateType.LightlyInjured)
+                if (state.Type == NPCStateType.Sick)
+                {
+                    if (Random.Shared.Next(100) < Services.TraitService.SicknessDeathChance(this))
+                    {
+                        died = true;
+                        States.Clear();
+                        break;
+                    }
+                    if (Random.Shared.Next(100) < Services.TraitService.RecoveryThreshold(this, 20))
+                        States.Remove(state);
+                }
+                else if (state.Type == NPCStateType.LightlyInjured)
                 {
                     if (Random.Shared.Next(100) < Services.TraitService.RecoveryThreshold(this, 20))
                         States.Remove(state);
@@ -725,9 +739,11 @@ public class TemporaryMoraleEffect
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Name { get; set; } = "";
     public int MoraleBonus { get; set; } = 0;
-    public int DurationWeeks { get; set; } = 1;
-    public string Description { get; set; } = "";
-    public DateTime CreatedWeek { get; set; } = DateTime.Now;
+        public int DurationWeeks { get; set; } = 1;
+        public string Description { get; set; } = "";
+        public DateTime CreatedWeek { get; set; } = DateTime.Now;
+        /// <summary>How much current morale actually moved when this effect was added, after clamping.</summary>
+        public int AppliedDelta { get; set; }
 }
 
     // Class to hold name data from JSON file

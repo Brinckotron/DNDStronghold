@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Windows.Forms;
 using DNDStrongholdApp.Models;
 using DNDStrongholdApp.Commands;
+using DNDStrongholdApp.Forms;
 using System.Linq;
 
 namespace DNDStrongholdApp.Services
@@ -27,11 +28,16 @@ namespace DNDStrongholdApp.Services
         private bool _dmMode = false;
         private readonly List<(string BuildingId, string ProjectId)> _pendingProjectCompletions = new();
         private int _turnJournalStartIndex = -1;
+        private readonly List<string> _turnTouchedJournalIds = new List<string>();
         private readonly List<CompletedProject> _turnCompletions = new();
         private readonly List<string> _turnDepartures = new();
         private int _turnMoraleBefore;
         private int _turnPopulationBefore;
         private bool _suppressMoraleJournal;
+        private bool _deferEventMorale;
+        private readonly List<int> _deferredEventMorale = new();
+        private bool _weeklyDrawReady;
+        private List<EventDefinition> _weeklyEvents = new();
         private Dictionary<ResourceType, int> _turnPreviousResources;
 
         public bool DMMode
@@ -47,6 +53,23 @@ namespace DNDStrongholdApp.Services
             }
         }
 
+        /// <summary>When false, a table roll uses the middle of the die instead of asking for the face.</summary>
+        public bool AskTableRolls { get; set; } = true;
+
+        public AskedRoll AskTableRoll(Stronghold stronghold, TableRollSpec spec, EventClock clock = default)
+        {
+            spec ??= new TableRollSpec();
+            spec.Prepare();
+            if (!AskTableRolls)
+            {
+                var check = TableRollMath.BonusCheck(stronghold, spec);
+                var lines = TableRollMath.Breakdown(stronghold, spec, check, clock);
+                int face = spec.Sides == 100 ? 50 : 10;
+                return new AskedRoll(spec, TableRollMath.Make(spec, face, lines.Sum(line => line.Amount)), lines);
+            }
+            return TableRollDialog.Ask(stronghold, spec, clock);
+        }
+
         /// <summary>
         /// Call before pre-turn raids so journal lines from the whole Next Turn
         /// (raid + AdvanceWeek) are attributed to the weekly report.
@@ -55,6 +78,7 @@ namespace DNDStrongholdApp.Services
         {
             if (_currentStronghold == null) return;
             _turnJournalStartIndex = _currentStronghold.Journal?.Count ?? 0;
+            _turnTouchedJournalIds.Clear();
             _turnCompletions.Clear();
             _turnDepartures.Clear();
             _turnMoraleBefore = _currentStronghold.CurrentMorale;
@@ -223,6 +247,7 @@ namespace DNDStrongholdApp.Services
             if (_turnJournalStartIndex < 0)
             {
                 _turnJournalStartIndex = _currentStronghold.Journal?.Count ?? 0;
+                _turnTouchedJournalIds.Clear();
                 _turnCompletions.Clear();
                 _turnDepartures.Clear();
                 _turnMoraleBefore = _currentStronghold.CurrentMorale;
@@ -242,7 +267,7 @@ namespace DNDStrongholdApp.Services
             // Advance the week
             _currentStronghold.AdvanceWeek();
 
-            // Refresh weekly magic pools. Raids resolve before AdvanceWeek, so a raid
+            // Refresh weekly magic pools. Raids are fought before AdvanceWeek, so a raid
             // spends the ending week's points and anything already spent is gone.
             foreach (var npc in _currentStronghold.NPCs)
             {
@@ -269,6 +294,10 @@ namespace DNDStrongholdApp.Services
 
             // Background trade drift and notable market events
             ProcessTradeRoutes();
+
+            // Weather, visitors, and disasters. Resource effects land before this week's production.
+            // Morale from these events is applied after weekly drift, in ProcessWeeklyMorale.
+            ProcessStrongholdEvents();
             
             // Process resources
             ProcessResources();
@@ -294,6 +323,9 @@ namespace DNDStrongholdApp.Services
 
             // Bankruptcy: one additional abandonment per week while insolvent
             ProcessBankruptcy();
+
+            // Deaths, injuries, and abandonments this week can empty a project after it was queued
+            StopProjectsWithNoWorkers();
             
             // Process morale changes
             ProcessWeeklyMorale();
@@ -419,6 +451,8 @@ namespace DNDStrongholdApp.Services
         {
             if (_currentStronghold?.Buildings == null) return;
 
+            StopProjectsWithNoWorkers();
+
             foreach (var building in _currentStronghold.Buildings)
             {
                 if (building.CurrentProject == null) continue;
@@ -431,8 +465,77 @@ namespace DNDStrongholdApp.Services
             }
         }
 
+        /// <summary>
+        /// Alive, present, and not sick or injured. Assigned project workers stay
+        /// BuildingAssigned or ProjectAssigned while they work.
+        /// </summary>
+        private static bool CanWorkProject(NPC? npc)
+        {
+            if (npc == null || !npc.IsAlive) return false;
+            if (npc.States != null && npc.States.Count > 0) return false;
+            return npc.Status is NPCStatus.Available or NPCStatus.BuildingAssigned or NPCStatus.ProjectAssigned;
+        }
+
+        private int CountWorkersWhoCanWork(Project project)
+        {
+            if (project.AssignedWorkers == null || _currentStronghold?.NPCs == null) return 0;
+            int count = 0;
+            foreach (var id in project.AssignedWorkers.Distinct())
+            {
+                if (CanWorkProject(_currentStronghold.NPCs.Find(n => n.Id == id)))
+                    count++;
+            }
+            return count;
+        }
+
+        /// <summary>
+        /// Drops a project that no longer has enough people who can work it.
+        /// The launch cost stays spent, and the project produces nothing.
+        /// </summary>
+        public void StopProjectsWithNoWorkers()
+        {
+            if (_currentStronghold?.Buildings == null) return;
+            foreach (var building in _currentStronghold.Buildings.ToList())
+            {
+                var project = building.CurrentProject;
+                if (project == null) continue;
+                if (CountWorkersWhoCanWork(project) >= Math.Max(1, project.MinWorkers))
+                    continue;
+                StopProjectForLackOfWorkers(building, project);
+            }
+        }
+
+        private string StopProjectForLackOfWorkers(Building building, Project project)
+        {
+            int able = CountWorkersWhoCanWork(project);
+            int needed = Math.Max(1, project.MinWorkers);
+            string place = $"{project.Name} at {building.Name}";
+            string why = able <= 0
+                ? "No one left who can work it"
+                : $"Only {able} of the {needed} required workers can still work it";
+            bool hasCargo = project.CargoOut != null && project.CargoOut.Any(c => c.Amount > 0);
+            string cargo = hasCargo
+                ? $" Sent goods ({ProjectResolutionService.FormatCosts(project.CargoOut)}) do not return."
+                : "";
+            string note = $"{place} stopped. {why}, so nothing was gained.{cargo}";
+
+            _currentStronghold.Journal.Add(new JournalEntry(
+                _currentStronghold.CurrentWeek,
+                _currentStronghold.YearsSinceFoundation,
+                JournalEntryType.Event,
+                $"{project.Name} stopped",
+                note));
+
+            _pendingProjectCompletions.RemoveAll(p => p.BuildingId == building.Id && p.ProjectId == project.Id);
+            ClearTradeOccupancy(project);
+            building.CurrentProject = null;
+            return note;
+        }
+
         public List<(Building Building, Project Project)> DrainPendingProjectCompletions()
         {
+            StopProjectsWithNoWorkers();
+
             var result = new List<(Building, Project)>();
             if (_currentStronghold?.Buildings == null)
             {
@@ -461,6 +564,16 @@ namespace DNDStrongholdApp.Services
             }
 
             var project = building.CurrentProject;
+            if (CountWorkersWhoCanWork(project) < Math.Max(1, project.MinWorkers))
+            {
+                result.Summary = StopProjectForLackOfWorkers(building, project);
+                result.Tier = ProjectResultTier.Failure;
+                result.YieldGranted = new List<ResourceCost>();
+                if (notify)
+                    OnGameStateChanged();
+                return result;
+            }
+
             var buildingData = new LoadBuildingDataCommand().Execute();
             var buildingInfo = buildingData.buildings.Find(b => b.type == building.TypeName);
             int bonus = ProjectResolutionService.ComputeBonus(building, buildingInfo, project, _currentStronghold.NPCs);
@@ -532,10 +645,96 @@ namespace DNDStrongholdApp.Services
             }
 
             ClearTradeOccupancy(project);
-            building.CurrentProject = null;
+
+            string continueNote = "";
+            bool continued = project.Repeat && TryContinueRepeatingProject(building, project, out continueNote);
+            if (!continued)
+                building.CurrentProject = null;
+
+            if (!string.IsNullOrWhiteSpace(continueNote))
+            {
+                if (!string.IsNullOrWhiteSpace(result.Summary))
+                    result.Summary = result.Summary.Trim() + " " + continueNote;
+                else
+                    result.Summary = continueNote;
+
+                _currentStronghold.Journal.Add(new JournalEntry(
+                    _currentStronghold.CurrentWeek,
+                    _currentStronghold.YearsSinceFoundation,
+                    JournalEntryType.ProjectComplete,
+                    continued ? $"{project.Name} continues" : $"{project.Name} stopped",
+                    continueNote));
+            }
+
             if (notify)
                 OnGameStateChanged();
             return result;
+        }
+
+        /// <summary>
+        /// Pays the launch cost again and resets the clock. Workers who are gone are dropped.
+        /// Returns false when the run cannot start, and explains why in note.
+        /// </summary>
+        private bool TryContinueRepeatingProject(Building building, Project project, out string note)
+        {
+            note = "";
+            string place = $"{project.Name} at {building.Name}";
+            if (building.ConstructionStatus != BuildingStatus.Complete)
+            {
+                note = $"{place} stopped. The building is not operating.";
+                return false;
+            }
+
+            var stillHere = project.AssignedWorkers
+                .Where(id => CanWorkProject(_currentStronghold.NPCs.Find(n => n.Id == id)))
+                .Distinct()
+                .ToList();
+            int needed = Math.Max(1, project.MinWorkers);
+            if (stillHere.Count < needed)
+            {
+                note = $"{place} stopped. Not enough workers are still available.";
+                return false;
+            }
+
+            foreach (var cost in project.InitialCost)
+            {
+                var resource = _currentStronghold.Resources.Find(r => r.Type == cost.ResourceType);
+                if (resource == null || resource.Amount < cost.Amount)
+                {
+                    note = $"{place} stopped. Not enough {cost.ResourceType} for another run.";
+                    return false;
+                }
+            }
+
+            foreach (var cost in project.InitialCost)
+            {
+                var resource = _currentStronghold.Resources.Find(r => r.Type == cost.ResourceType);
+                if (resource == null) continue;
+                resource.Amount -= cost.Amount;
+                if (cost.ResourceType == ResourceType.Gold)
+                    _currentStronghold.Treasury = resource.Amount;
+            }
+
+            project.AssignedWorkers = stillHere;
+            if (string.Equals(project.Name, "Trade Fair", StringComparison.OrdinalIgnoreCase)
+                && project.FairFocusResource is ResourceType focus
+                && focus != ResourceType.Gold)
+            {
+                int amount = ProjectResolutionService.RollTradeFairFocusAmount(focus);
+                project.ExpectedReturn = amount > 0
+                    ? new List<ResourceCost> { new ResourceCost { ResourceType = focus, Amount = amount } }
+                    : new List<ResourceCost>();
+            }
+
+            int duration = project.Duration > 0 ? project.Duration : 1;
+            project.Duration = duration;
+            project.TimeRemaining = duration;
+            project.HasTicked = false;
+            project.ResultTier = null;
+            project.D20Total = null;
+            project.Repeat = true;
+            note = $"{place} starts another run. Cost: {ProjectResolutionService.FormatCosts(project.InitialCost)}.";
+            return true;
         }
 
         private ProjectCompletionResult ResolveGenericProject(
@@ -673,6 +872,13 @@ namespace DNDStrongholdApp.Services
             return result;
         }
 
+        public void ReleaseTradeOccupancy(Project project) => ClearTradeOccupancy(project);
+
+        public void NoteBuildingDamage(string buildingName, string sentence)
+        {
+            AddJournal(JournalEntryType.BuildingDamaged, buildingName, sentence);
+        }
+
         private void ClearTradeOccupancy(Project project)
         {
             if (string.IsNullOrEmpty(project.TradeRouteId) || _currentStronghold.TradeRoutes == null) return;
@@ -686,9 +892,21 @@ namespace DNDStrongholdApp.Services
             var building = _currentStronghold?.Buildings.Find(b => b.Id == buildingId);
             if (building?.CurrentProject == null) return;
             var project = building.CurrentProject;
-            if (!project.CanCancelSameTurn) return;
+            bool refund = project.CanCancelSameTurn;
+            if (!refund && !project.CanStopRepeat) return;
 
-            GrantResources(project.InitialCost);
+            if (refund)
+                GrantResources(project.InitialCost);
+            else
+            {
+                _currentStronghold.Journal.Add(new JournalEntry(
+                    _currentStronghold.CurrentWeek,
+                    _currentStronghold.YearsSinceFoundation,
+                    JournalEntryType.ProjectComplete,
+                    $"{project.Name} stopped",
+                    $"{project.Name} at {building.Name} was stopped. It will not start again."));
+            }
+
             ClearTradeOccupancy(project);
             building.CancelProject();
             OnGameStateChanged();
@@ -737,9 +955,12 @@ namespace DNDStrongholdApp.Services
             TradeService.DriftOpenRoutes(_currentStronghold);
             TradeService.TickSettlementStocks(_currentStronghold);
             TradeService.TickMarketEvents(_currentStronghold);
-            var ev = TradeService.TryCreateMarketEvent(_currentStronghold);
-            if (ev != null)
-                RecordTradeMarketEvent(ev, notify: false);
+            if (!_currentStronghold.SuppressRandomMarketEvents)
+            {
+                var ev = TradeService.TryCreateMarketEvent(_currentStronghold);
+                if (ev != null)
+                    RecordTradeMarketEvent(ev, notify: false);
+            }
         }
 
         public void RecordTradeMarketEvent(TradeMarketEvent ev, bool notify = true)
@@ -753,24 +974,25 @@ namespace DNDStrongholdApp.Services
             if (route != null)
                 TradeService.ApplyEventImmediateEffects(route, ev);
 
+            string span = ev.UntilRemoved ? "until it ends" : $"for {ev.WeeksRemaining} weeks";
             string description = !string.IsNullOrWhiteSpace(ev.Notes)
                 ? ev.Notes.Trim()
                 : ev.Kind switch
                 {
                     TradeMarketEventKind.DemandSpike =>
-                        $"{ev.RouteName} will pay well for {ev.ResourceType} for {ev.WeeksRemaining} weeks.",
+                        $"{ev.RouteName} will pay well for {ev.ResourceType} {span}.",
                     TradeMarketEventKind.Surplus =>
-                        $"{ev.RouteName} has a surplus of {ev.ResourceType} for {ev.WeeksRemaining} weeks.",
+                        $"{ev.RouteName} has a surplus of {ev.ResourceType} {span}.",
                     TradeMarketEventKind.TradeCollapse =>
-                        $"{ev.RouteName}'s rates have collapsed to failure-tier terms for {ev.WeeksRemaining} weeks.",
+                        $"{ev.RouteName}'s rates have collapsed to failure-tier terms {span}.",
                     TradeMarketEventKind.Drought =>
-                        $"{ev.RouteName} is in drought. Food stores and harvests are failing, and they will pay well for food for {ev.WeeksRemaining} weeks.",
+                        $"{ev.RouteName} is in drought. Food stores and harvests are failing, and they will pay well for food {span}.",
                     TradeMarketEventKind.Bandits =>
-                        $"Bandits plague the road to {ev.RouteName} for {ev.WeeksRemaining} weeks. Caravans are more likely to lose cargo.",
+                        $"Bandits plague the road to {ev.RouteName} {span}. Caravans are more likely to lose cargo.",
                     TradeMarketEventKind.GuildFavor =>
-                        $"{ev.RouteName}'s merchant guild favors you. Rates are exceptional for {ev.WeeksRemaining} weeks.",
+                        $"{ev.RouteName}'s merchant guild favors you. Rates are exceptional {span}.",
                     TradeMarketEventKind.Quarantine =>
-                        $"{ev.RouteName} is under quarantine for {ev.WeeksRemaining} weeks. No new caravans can be sent.",
+                        $"{ev.RouteName} is under quarantine {span}. No new caravans can be sent.",
                     _ => ev.DefaultSummary
                 };
 
@@ -881,6 +1103,8 @@ namespace DNDStrongholdApp.Services
                     _currentStronghold.Treasury = resource.Amount;
                 }
             }
+
+            TickStandingAdjustments();
         }
         
         // Generate weekly report
@@ -1011,12 +1235,20 @@ namespace DNDStrongholdApp.Services
                 });
             }
 
-            // Journal entries written during this Next Turn
+            // New entries from this Next Turn, plus older entries that were updated during it.
             int start = Math.Max(0, _turnJournalStartIndex);
             for (int i = start; i < _currentStronghold.Journal.Count; i++)
             {
-                report.TurnJournalEntryIds.Add(_currentStronghold.Journal[i].Id);
+                string id = _currentStronghold.Journal[i].Id;
+                if (!string.IsNullOrEmpty(id) && !report.TurnJournalEntryIds.Contains(id))
+                    report.TurnJournalEntryIds.Add(id);
             }
+            foreach (var id in _turnTouchedJournalIds)
+            {
+                if (!string.IsNullOrEmpty(id) && !report.TurnJournalEntryIds.Contains(id))
+                    report.TurnJournalEntryIds.Add(id);
+            }
+            _turnTouchedJournalIds.Clear();
 
             _currentStronghold.WeeklyReports.Add(report);
             _currentStronghold.CurrentWeeklyReport = report;
@@ -2018,6 +2250,7 @@ namespace DNDStrongholdApp.Services
                     building.DedicatedConstructionCrew ??= new List<string>();
                     building.AssignedWorkers.Remove(npcId);
                     building.DedicatedConstructionCrew.Remove(npcId);
+                    building.CurrentProject?.AssignedWorkers?.Remove(npcId);
                 }
 
                 npc.Assignment = new NPCAssignment
@@ -2038,6 +2271,9 @@ namespace DNDStrongholdApp.Services
                     "Payroll cuts",
                     $"Unassigned to afford upkeep: {string.Join(", ", laidOff)}."));
             }
+
+            if (laidOff.Count > 0)
+                StopProjectsWithNoWorkers();
 
             if (notify && laidOff.Count > 0)
                 OnGameStateChanged();
@@ -2291,6 +2527,8 @@ namespace DNDStrongholdApp.Services
 
             // Calculate and add NPC food consumption
             CalculateNPCFoodConsumption();
+            ApplyStandingAdjustments();
+            ApplyActiveEventResources();
         }
 
         // Calculate NPC food consumption and add to resource tracking
@@ -2626,6 +2864,7 @@ namespace DNDStrongholdApp.Services
             entry.Importance = ImportanceLevel.High;
             _currentStronghold.Journal.Add(entry);
             OnRaid();
+            StopProjectsWithNoWorkers();
             OnGameStateChanged();
         }
 
@@ -2635,6 +2874,985 @@ namespace DNDStrongholdApp.Services
             var battle = new RaidBattle { Party = party };
             battle.Log.Add(CombatService.BuildRaidReport(party, snapshot ?? CombatService.Calculate(_currentStronghold)));
             RecordRaid(battle);
+        }
+
+        public int GetMoraleBaseline()
+        {
+            UpdateMoraleBaseline();
+            return _currentStronghold.MoraleBaseline;
+        }
+
+        public void SetCurrentMorale(int value)
+        {
+            int clamped = Math.Clamp(value, 0, 100);
+            if (clamped == _currentStronghold.CurrentMorale) return;
+            int previous = _currentStronghold.CurrentMorale;
+            _currentStronghold.CurrentMorale = clamped;
+            AddJournal(JournalEntryType.Event, "Morale",
+                $"Stronghold morale is now {clamped} (was {previous}).");
+            OnGameStateChanged();
+        }
+
+        /// <summary>weeks is used only when hold is on and untilRemoved is false.</summary>
+        public void SetMoraleHold(bool hold, bool untilRemoved, int weeks)
+        {
+            int next = !hold ? 0 : untilRemoved ? -1 : Math.Max(1, weeks);
+            if (next == _currentStronghold.MoraleHoldWeeks) return;
+            _currentStronghold.MoraleHoldWeeks = next;
+            string text = next == 0
+                ? "Morale is free to drift again."
+                : next < 0
+                    ? "Morale will hold until it is released."
+                    : $"Morale will hold for {next} week{(next == 1 ? "" : "s")}.";
+            AddJournal(JournalEntryType.Event, "Morale", text);
+            OnGameStateChanged();
+        }
+
+        public void AddStandingAdjustment(StandingAdjustment adjustment)
+        {
+            if (adjustment == null || adjustment.Amount <= 0) return;
+            _currentStronghold.StandingAdjustments ??= new List<StandingAdjustment>();
+            adjustment.Name = string.IsNullOrWhiteSpace(adjustment.Name) ? "Adjustment" : adjustment.Name.Trim();
+            adjustment.DmNote = adjustment.DmNote?.Trim() ?? string.Empty;
+            if (!adjustment.UntilRemoved)
+                adjustment.WeeksRemaining = Math.Max(1, adjustment.WeeksRemaining);
+            _currentStronghold.StandingAdjustments.Add(adjustment);
+            AddJournal(JournalEntryType.ResourceChange, adjustment.Name, DescribeAdjustment(adjustment));
+            OnGameStateChanged();
+        }
+
+        public void UpdateStandingAdjustment(StandingAdjustment edited)
+        {
+            if (edited == null) return;
+            _currentStronghold.StandingAdjustments ??= new List<StandingAdjustment>();
+            var stored = _currentStronghold.StandingAdjustments.Find(a => a.Id == edited.Id);
+            if (stored == null) return;
+            stored.Name = string.IsNullOrWhiteSpace(edited.Name) ? "Adjustment" : edited.Name.Trim();
+            stored.ResourceType = edited.ResourceType;
+            stored.IsIncome = edited.IsIncome;
+            stored.Amount = Math.Max(1, edited.Amount);
+            stored.UntilRemoved = edited.UntilRemoved;
+            stored.WeeksRemaining = edited.UntilRemoved ? stored.WeeksRemaining : Math.Max(1, edited.WeeksRemaining);
+            stored.DmNote = edited.DmNote?.Trim() ?? string.Empty;
+            AddJournal(JournalEntryType.ResourceChange, stored.Name, DescribeAdjustment(stored));
+            OnGameStateChanged();
+        }
+
+        public void RemoveStandingAdjustment(string id)
+        {
+            _currentStronghold.StandingAdjustments ??= new List<StandingAdjustment>();
+            var stored = _currentStronghold.StandingAdjustments.Find(a => a.Id == id);
+            if (stored == null) return;
+            _currentStronghold.StandingAdjustments.Remove(stored);
+            AddJournal(JournalEntryType.ResourceChange, stored.Name,
+                $"{stored.Name} has ended. It will not be collected on the next week.");
+            OnGameStateChanged();
+        }
+
+        public void SetSuppressRandomStrongholdEvents(bool suppress)
+        {
+            if (_currentStronghold == null || _currentStronghold.SuppressRandomStrongholdEvents == suppress) return;
+            _currentStronghold.SuppressRandomStrongholdEvents = suppress;
+            AddJournal(JournalEntryType.Event,
+                suppress ? "Events paused" : "Events resume",
+                suppress
+                    ? "The weekly event roll is paused. Events already running still finish."
+                    : "The weekly event roll can happen again.");
+            OnGameStateChanged();
+        }
+
+        public string TriggerStrongholdEvent(string eventId, bool untilRemoved)
+        {
+            if (_currentStronghold == null) return "No stronghold is loaded.";
+            var ev = EventCatalogService.GetInstance().Find(eventId);
+            if (ev == null) return "That event is no longer in the table.";
+            _currentStronghold.ActiveEvents ??= new List<ActiveStrongholdEvent>();
+            if (_currentStronghold.ActiveEvents.Any(e => e.TemplateId == ev.Id))
+                return $"{ev.Name} is already running.";
+            if (ev.WaitsForChoice)
+            {
+                PreparePending(ev);
+                OnGameStateChanged();
+                return string.Empty;
+            }
+            BeginEvent(ev, untilRemoved, choice: null, arrivals: null);
+            OnGameStateChanged();
+            return string.Empty;
+        }
+
+        public string BeginArrivals(string eventId, List<NPC> people)
+        {
+            if (_currentStronghold == null) return "No stronghold is loaded.";
+            var ev = EventCatalogService.GetInstance().Find(eventId);
+            if (ev == null) return "That event is no longer in the table.";
+            BeginEvent(ev, untilRemoved: false, choice: null, arrivals: people);
+            OnGameStateChanged();
+            return string.Empty;
+        }
+
+        public void ResolvePendingEvent(string choiceId)
+        {
+            if (_currentStronghold == null) return;
+            _currentStronghold.SyncPendingDecisions();
+            var first = _currentStronghold.PendingDecisions.FirstOrDefault();
+            if (first == null) return;
+            ResolvePendingDecision(first.Id, choiceId);
+        }
+
+        public void ResolvePendingDecision(string pendingId, string choiceId, bool notify = true)
+        {
+            if (_currentStronghold == null || string.IsNullOrWhiteSpace(pendingId)) return;
+            _currentStronghold.SyncPendingDecisions();
+            var pending = _currentStronghold.PendingDecisions.Find(p => p.Id == pendingId);
+            if (pending == null) return;
+            var ev = EventCatalogService.GetInstance().Find(pending.EventId);
+            string settlementId = pending.SettlementId ?? string.Empty;
+            string journalId = pending.JournalEntryId;
+            if (ev != null)
+                ClearPendingLabel(pending, ev);
+            _currentStronghold.PendingDecisions.Remove(pending);
+            _currentStronghold.SyncPendingDecisions();
+            if (ev == null)
+            {
+                if (notify) OnGameStateChanged();
+                return;
+            }
+            var choice = ev.Choices.Find(c => c.Id == choiceId) ?? ev.Choices.FirstOrDefault();
+            if (choice == null)
+            {
+                if (notify) OnGameStateChanged();
+                return;
+            }
+            var scope = ChanceCheck.ForPending(pending, "c:" + choice.Id);
+            BeginEvent(ev, untilRemoved: false, choice, arrivals: null, settlementId: settlementId, amendJournalId: journalId, progress: pending.Progress, choiceScope: scope, prior: pending.Mentions);
+            if (notify) OnGameStateChanged();
+        }
+
+        /// <summary>Applies a choice that leaves the decision open, and adds its text to the existing journal entry.</summary>
+        public void ApplyPendingChoice(string pendingId, EventChoice choice)
+        {
+            if (_currentStronghold == null || choice == null || string.IsNullOrWhiteSpace(pendingId)) return;
+            _currentStronghold.SyncPendingDecisions();
+            var pending = _currentStronghold.PendingDecisions.Find(p => p.Id == pendingId);
+            if (pending == null) return;
+            var ev = EventCatalogService.GetInstance().Find(pending.EventId);
+            if (ev == null) return;
+            ev.Normalize();
+            var place = SettlementForPending(pending.Id);
+            var scope = ChanceCheck.ForPending(pending, "c:" + choice.Id);
+            var resolved = EventResolver.Apply(this, _currentStronghold, ev, choice, null, place, progress: pending.Progress, choiceScope: scope, prior: pending.Mentions);
+            if (resolved.HasProgress)
+                pending.Progress = resolved.Progress;
+            var share = (Func<IList<EventCondition>, ChanceCheck?>)(rows =>
+                EventService.MatchingEffectRoll(choice, scope, rows)
+                ?? EventService.MatchingEffectRoll(ev, scope.At("event"), rows));
+            var lines = resolved.Lines
+                .Select(line => EventText.Present(line, resolved.Mentions, _currentStronghold, pending.Progress, scope.Nest("story"), share))
+                .Where(line => !string.IsNullOrWhiteSpace(line))
+                .ToList();
+            StripWaitingSentence(pending.JournalEntryId);
+            if (lines.Count > 0)
+            {
+                var entry = AppendToEventJournal(pending.JournalEntryId, ev.PendingTitle(pending.WeeksWaiting), string.Join(Environment.NewLine, lines), pending.Id);
+                pending.JournalEntryId = entry.Id;
+            }
+            foreach (var leave in resolved.LeaveEvents)
+                StartLinked(leave.EventId, leave.CulpritName, leave.LinkText);
+            StartFollowUps(resolved.FollowUps, resolved.JoinedNames);
+            OnGameStateChanged();
+        }
+
+        public void AutoResolvePendingEvent()
+        {
+            if (_currentStronghold == null) return;
+            _currentStronghold.SyncPendingDecisions();
+            foreach (var pending in _currentStronghold.PendingDecisions.ToList())
+            {
+                var ev = EventCatalogService.GetInstance().Find(pending.EventId);
+                if (ev == null || ev.Choices.Count == 0)
+                {
+                    _currentStronghold.PendingDecisions.Remove(pending);
+                    continue;
+                }
+                var available = ev.Choices.Where(c => EventPlaces.ChoiceAvailable(_currentStronghold, c, pending.Progress, pending.Id)).ToList();
+                if (available.Count == 0) available = ev.Choices;
+                var decline = available.FirstOrDefault(c =>
+                    c.Label.Contains("decline", StringComparison.OrdinalIgnoreCase)
+                    || c.Label.Contains("refuse", StringComparison.OrdinalIgnoreCase)
+                    || c.Label.Contains("turn away", StringComparison.OrdinalIgnoreCase)
+                    || c.Label.Contains("away", StringComparison.OrdinalIgnoreCase));
+                ResolvePendingDecision(pending.Id, (decline ?? available[0]).Id);
+            }
+            _currentStronghold.SyncPendingDecisions();
+        }
+
+        public void DepartNpcs(IEnumerable<string> ids, string reason)
+        {
+            if (_currentStronghold == null || ids == null) return;
+            var leaving = new List<string>();
+            foreach (var id in ids.Distinct())
+            {
+                var npc = _currentStronghold.NPCs.Find(n => n.Id == id && n.IsAlive);
+                if (npc == null) continue;
+                CombatService.UnassignNpc(_currentStronghold, npc);
+                leaving.Add(npc.Name);
+                _currentStronghold.NPCs.Remove(npc);
+            }
+            if (leaving.Count == 0) return;
+            string why = string.IsNullOrWhiteSpace(reason) ? "They leave the stronghold." : reason.Trim();
+            AddJournal(JournalEntryType.Event, "Departure",
+                string.Join(", ", leaving) + " left. " + why);
+            OnGameStateChanged();
+        }
+
+        public void EndStrongholdEvent(string id)
+        {
+            if (_currentStronghold == null || string.IsNullOrWhiteSpace(id)) return;
+            _currentStronghold.ActiveEvents ??= new List<ActiveStrongholdEvent>();
+            var ev = _currentStronghold.ActiveEvents.Find(e => e.Id == id);
+            if (ev == null) return;
+            _currentStronghold.ActiveEvents.Remove(ev);
+            AddJournal(JournalEntryType.Event, $"{ev.Name} ended", $"{ev.Name} has ended.");
+            OnGameStateChanged();
+        }
+
+        /// <summary>
+        /// Draws this week's events before the week advances. Raid factions are returned so the battle can run first.
+        /// The other events are kept and applied during the week. A paused table draws nothing.
+        /// </summary>
+        public List<EnemyFaction> DrawWeeklyRaids()
+        {
+            _weeklyEvents = new List<EventDefinition>();
+            _weeklyDrawReady = true;
+            if (_currentStronghold == null || _currentStronghold.SuppressRandomStrongholdEvents)
+                return new List<EnemyFaction>();
+
+            _currentStronghold.EnsureCombatDefaults();
+            var drawn = EventService.DrawWeek(
+                _currentStronghold,
+                EventCatalogService.GetInstance().GetCatalog(),
+                includeRaids: true);
+            var factions = new List<EnemyFaction>();
+            foreach (var pick in drawn)
+            {
+                if (pick?.Faction != null)
+                    factions.Add(pick.Faction);
+                else if (pick?.Event != null)
+                    _weeklyEvents.Add(pick.Event);
+            }
+            return factions;
+        }
+
+        public void NoteIncomingRaid(RaidingParty party)
+        {
+            if (_currentStronghold == null || party == null) return;
+            string name = string.IsNullOrWhiteSpace(party.FactionName) ? "Raiders" : party.FactionName.Trim();
+            AddJournal(JournalEntryType.Event, name, $"{name} is at the walls.");
+        }
+
+        private List<EventDefinition> TakeWeeklyEvents()
+        {
+            if (_weeklyDrawReady)
+            {
+                _weeklyDrawReady = false;
+                var ready = _weeklyEvents ?? new List<EventDefinition>();
+                _weeklyEvents = new List<EventDefinition>();
+                return ready;
+            }
+            if (_currentStronghold.SuppressRandomStrongholdEvents)
+                return new List<EventDefinition>();
+            return EventService.DrawWeek(
+                    _currentStronghold,
+                    EventCatalogService.GetInstance().GetCatalog(),
+                    includeRaids: false)
+                .Select(pick => pick.Event)
+                .Where(ev => ev != null)
+                .Cast<EventDefinition>()
+                .ToList();
+        }
+
+        private void ProcessStrongholdEvents()
+        {
+            if (_currentStronghold == null) return;
+            _currentStronghold.ActiveEvents ??= new List<ActiveStrongholdEvent>();
+            _deferEventMorale = true;
+            try
+            {
+                RunOngoingEffects();
+                AgePendingDecisions();
+                foreach (var ev in TakeWeeklyEvents())
+                {
+                    if (ev == null) continue;
+                    if (ev.WaitsForChoice)
+                        PreparePending(ev);
+                    else
+                        BeginEvent(ev, untilRemoved: false, choice: null, arrivals: null);
+                }
+            }
+            finally
+            {
+                _deferEventMorale = false;
+            }
+        }
+
+        /// <summary>
+        /// Writes the morale line for an event. During Next Turn the change waits until weekly drift has run,
+        /// so drift cannot pull the event's change back in the same week. The journal keeps a placeholder until then.
+        /// </summary>
+        internal string RecordEventMorale(Stronghold stronghold, int delta)
+        {
+            if (_deferEventMorale)
+            {
+                _deferredEventMorale.Add(delta);
+                return $"Morale {EventResolver.Signed(delta)} (now \uE000).";
+            }
+
+            stronghold.CurrentMorale = Math.Clamp(stronghold.CurrentMorale + delta, 0, 100);
+            return $"Morale {EventResolver.Signed(delta)} (now {stronghold.CurrentMorale}).";
+        }
+
+        private void AgePendingDecisions()
+        {
+            _currentStronghold.SyncPendingDecisions();
+            foreach (var pending in _currentStronghold.PendingDecisions.ToList())
+            {
+                pending.WeeksWaiting++;
+                var ev = EventCatalogService.GetInstance().Find(pending.EventId);
+                if (ev == null || !ev.WaitsForChoice)
+                {
+                    _currentStronghold.PendingDecisions.Remove(pending);
+                    continue;
+                }
+                ev.Normalize();
+                var waiting = AppendToEventJournal(pending.JournalEntryId, ev.PendingTitle(pending.WeeksWaiting),
+                    $"This decision is still pending. It has been waiting {WeekPhrase(pending.WeeksWaiting)}.", pending.Id);
+                pending.JournalEntryId = waiting.Id;
+            }
+            _currentStronghold.SyncPendingDecisions();
+        }
+
+        private static string WeekPhrase(int weeks) => weeks == 1 ? "1 week" : $"{weeks} weeks";
+
+        private void PreparePending(EventDefinition ev)
+        {
+            _currentStronghold.SyncPendingDecisions();
+            if (_currentStronghold.PendingDecisions.Any(p => p.EventId == ev.Id)) return;
+            ev.Normalize();
+            var place = EventPlaces.Pick(_currentStronghold, ev.SettlementPick);
+            var pending = new PendingStrongholdDecision
+            {
+                EventId = ev.Id,
+                SettlementId = place?.Id ?? string.Empty
+            };
+            _currentStronghold.PendingDecisions.Add(pending);
+            EventService.ApplyProgressRules(_currentStronghold, ev, pending);
+            var effectRoot = ChanceCheck.ForPending(pending, "event");
+            var resolved = EventResolver.Apply(this, _currentStronghold, ev, choice: null, presetArrivals: null, place, progress: pending.Progress, choiceScope: effectRoot);
+            if (resolved.HasProgress)
+                pending.Progress = resolved.Progress;
+            pending.EffectsApplied = true;
+            pending.Mentions = resolved.Mentions;
+            var share = EventService.EffectShare(ev, effectRoot);
+            var storyCheck = ChanceCheck.ForPending(pending, "story");
+            var lines = resolved.Lines
+                .Select(line => EventText.Present(line, pending.Mentions, _currentStronghold, pending.Progress, storyCheck, share))
+                .Where(line => !string.IsNullOrWhiteSpace(line))
+                .ToList();
+            bool ongoing = AppendOngoing(ev, resolved, untilRemoved: false, lines);
+            string story = EventText.Present(ev.Description, pending.Mentions, _currentStronghold, pending.Progress, storyCheck, share);
+            string body = ComposeOpening(story, lines, waiting: true);
+            var entry = AddJournal(JournalEntryType.Event, ev.PendingTitle(0),
+                string.IsNullOrWhiteSpace(body) ? "A decision is waiting." : body);
+            entry.AddRelatedEntity(EntityType.PendingDecision, pending.Id);
+            pending.JournalEntryId = entry.Id;
+            pending.JournaledProgress = pending.Progress;
+            if (ongoing)
+                RememberRunning(ev, resolved, untilRemoved: false, pending.Mentions, pending.Progress, storyCheck, share);
+            StartFollowUps(resolved.FollowUps, resolved.JoinedNames);
+        }
+
+        /// <summary>Writes a newly reached progress block into the decision's existing journal entry.</summary>
+        public void NoteEventProgress(string pendingId)
+        {
+            if (_currentStronghold == null || string.IsNullOrWhiteSpace(pendingId)) return;
+            _currentStronghold.SyncPendingDecisions();
+            var pending = _currentStronghold.PendingDecisions.Find(p => p.Id == pendingId);
+            if (pending == null || pending.Progress == pending.JournaledProgress) return;
+            var ev = EventCatalogService.GetInstance().Find(pending.EventId);
+            if (ev == null)
+            {
+                pending.JournaledProgress = pending.Progress;
+                return;
+            }
+            var place = SettlementForPending(pending.Id);
+            string block = EventText.PresentBlock(ev.Description, MentionsFor(pending, place), _currentStronghold, pending.Progress, ChanceCheck.ForPending(pending, "story"), EventService.EffectShare(ev, ChanceCheck.ForPending(pending, "event")));
+            if (!string.IsNullOrWhiteSpace(block))
+            {
+                var entry = AppendToEventJournal(pending.JournalEntryId, ev.PendingTitle(pending.WeeksWaiting), block, pending.Id);
+                pending.JournalEntryId = entry.Id;
+            }
+            pending.JournaledProgress = pending.Progress;
+        }
+
+        private void ClearPendingLabel(PendingStrongholdDecision pending, EventDefinition ev)
+        {
+            if (string.IsNullOrEmpty(pending.JournalEntryId)) return;
+            var entry = _currentStronghold.Journal?.Find(j => j.Id == pending.JournalEntryId);
+            if (entry == null) return;
+            entry.Title = ev.Name;
+            StripWaitingSentence(entry);
+            if (string.IsNullOrEmpty(entry.Description))
+                entry.Description = ev.Name;
+        }
+
+        private void StripWaitingSentence(string? entryId)
+        {
+            if (string.IsNullOrEmpty(entryId)) return;
+            var entry = _currentStronghold.Journal?.Find(j => j.Id == entryId);
+            if (entry != null)
+                StripWaitingSentence(entry);
+        }
+
+        private static void StripWaitingSentence(JournalEntry entry)
+        {
+            if (string.IsNullOrEmpty(entry.Description)) return;
+            entry.Description = entry.Description.Replace("\n\nA decision is waiting.", "").Trim();
+            if (entry.Description == "A decision is waiting.")
+                entry.Description = string.Empty;
+        }
+
+        public TradeDestination? SettlementForPending(string pendingId)
+        {
+            if (_currentStronghold == null || string.IsNullOrWhiteSpace(pendingId)) return null;
+            _currentStronghold.SyncPendingDecisions();
+            var pending = _currentStronghold.PendingDecisions.Find(p => p.Id == pendingId);
+            if (pending == null) return null;
+            if (!string.IsNullOrEmpty(pending.SettlementId))
+                return EventPlaces.Find(pending.SettlementId);
+            var ev = EventCatalogService.GetInstance().Find(pending.EventId);
+            if (ev == null) return null;
+            var place = EventPlaces.Pick(_currentStronghold, ev.SettlementPick);
+            pending.SettlementId = place?.Id ?? string.Empty;
+            _currentStronghold.SyncPendingDecisions();
+            return place;
+        }
+
+        public TradeDestination? EnsurePendingSettlement()
+        {
+            if (_currentStronghold == null) return null;
+            _currentStronghold.SyncPendingDecisions();
+            var first = _currentStronghold.PendingDecisions.FirstOrDefault();
+            return first == null ? null : SettlementForPending(first.Id);
+        }
+
+        private void BeginEvent(EventDefinition ev, bool untilRemoved, EventChoice? choice, List<NPC>? arrivals, string? settlementId = null, string? forcedCulprit = null, string? linkText = null, bool allowFollowUp = true, string? amendJournalId = null, int progress = 0, ChanceCheck? choiceScope = null, EventMentions? prior = null)
+        {
+            ev.Normalize();
+            TradeDestination? place = EventPlaces.Find(settlementId);
+            if (place == null && choice == null)
+                place = EventPlaces.Pick(_currentStronghold, ev.SettlementPick);
+            var clock = ClockFor(ev, untilRemoved);
+            var resolved = EventResolver.Apply(this, _currentStronghold, ev, choice, arrivals, place, forcedCulprit, linkText, progress, choiceScope, prior, clock);
+            if (resolved.HasProgress)
+                progress = resolved.Progress;
+            var effectRoot = choice == null
+                ? ChanceCheck.ForWeek(_currentStronghold, ev.Id, record: true)
+                : choiceScope?.At("event");
+            var share = choice == null
+                ? EventService.EffectShare(ev, effectRoot)
+                : (Func<IList<EventCondition>, ChanceCheck?>)(rows =>
+                    EventService.MatchingEffectRoll(choice, choiceScope, rows)
+                    ?? EventService.MatchingEffectRoll(ev, effectRoot, rows));
+            var storyCheck = (choiceScope ?? ChanceCheck.ForWeek(_currentStronghold, ev.Id, record: true)).Nest("story");
+            var lines = resolved.Lines
+                .Select(line => EventText.Present(line, resolved.Mentions, _currentStronghold, progress, storyCheck, share, clock))
+                .Where(line => !string.IsNullOrWhiteSpace(line))
+                .ToList();
+            bool ongoing = choice == null && AppendOngoing(ev, resolved, untilRemoved, lines);
+
+            string story = choice == null
+                ? EventText.Present(ev.Description, resolved.Mentions, _currentStronghold, progress, storyCheck, share, clock)
+                : string.Empty;
+            string body = choice == null
+                ? ComposeOpening(story, lines, waiting: false)
+                : (lines.Count == 0 ? ev.Name : string.Join(Environment.NewLine, lines));
+            if (choice == null && string.IsNullOrWhiteSpace(body))
+                body = ev.Name;
+            if (!string.IsNullOrEmpty(amendJournalId))
+                AppendToEventJournal(amendJournalId, ev.Name, body, null);
+            else
+                AddJournal(JournalEntryType.Event, ev.Name, body);
+
+            if (ongoing)
+                RememberRunning(ev, resolved, untilRemoved, resolved.Mentions, progress, storyCheck, share);
+
+            foreach (var leave in resolved.LeaveEvents)
+                StartLinked(leave.EventId, leave.CulpritName, leave.LinkText);
+            if (allowFollowUp)
+                StartFollowUps(resolved.FromRows ? resolved.FollowUps : ev.FollowUps, resolved.JoinedNames);
+        }
+
+        /// <summary>The story the players see for a waiting decision. Effect rolls made at the start are reused.</summary>
+        public string StoryForPending(PendingStrongholdDecision pending, EventDefinition ev, TradeDestination? place)
+        {
+            if (_currentStronghold == null || pending == null || ev == null) return string.Empty;
+            return EventText.Present(
+                ev.Description,
+                MentionsFor(pending, place),
+                _currentStronghold,
+                pending.Progress,
+                ChanceCheck.ForPending(pending, "story"),
+                EventService.EffectShare(ev, ChanceCheck.ForPending(pending, "event")));
+        }
+
+        private static EventMentions MentionsFor(PendingStrongholdDecision pending, TradeDestination? place)
+        {
+            if (pending.EffectsApplied && pending.Mentions != null)
+                return pending.Mentions;
+            return EventPlaces.MentionsFor(place);
+        }
+
+        private static string ComposeOpening(string story, List<string> lines, bool waiting)
+        {
+            var parts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(story)) parts.Add(story.Trim());
+            if (lines.Count > 0) parts.Add(string.Join(Environment.NewLine, lines));
+            if (waiting) parts.Add("A decision is waiting.");
+            return string.Join(Environment.NewLine + Environment.NewLine, parts);
+        }
+
+        private static bool AppendOngoing(EventDefinition ev, EventResolution resolved, bool untilRemoved, List<string> lines)
+        {
+            int weeklyMorale = resolved.FromRows ? resolved.WeeklyMorale : ev.WeeklyMorale;
+            int perception = resolved.FromRows ? resolved.PerceptionModifier : ev.PerceptionModifier;
+            int sickPerWeek = resolved.FromRows ? resolved.SickPerWeek : ev.SickPerWeek;
+            var weeklyResources = resolved.FromRows ? resolved.WeeklyResources : ev.WeeklyResources;
+            bool ongoing = untilRemoved || ev.DurationWeeks > 0 || sickPerWeek > 0;
+            if (ongoing && untilRemoved)
+                lines.Add("This continues until it is ended.");
+            else if (ongoing && ev.DurationWeeks > 0)
+                lines.Add($"This lasts {ev.DurationWeeks} week{(ev.DurationWeeks == 1 ? "" : "s")}.");
+            if (ongoing && weeklyMorale != 0)
+                lines.Add($"Morale {EventResolver.Signed(weeklyMorale)} each week this runs, including this one.");
+            string weekly = string.Join(", ", (weeklyResources ?? new List<EventResourceEffect>()).Where(r => r.Amount != 0).Select(r => $"{r.ResourceType} {EventResolver.Signed(r.Amount)}"));
+            if (ongoing && weekly.Length > 0)
+                lines.Add("Each week, including this one: " + weekly + ".");
+            if (ongoing && sickPerWeek > 0)
+                lines.Add($"{sickPerWeek} more fall ill on each following week.");
+            if (ongoing && perception != 0)
+                lines.Add($"Perception {EventResolver.Signed(perception)} while this lasts.");
+            return ongoing;
+        }
+
+        private void RememberRunning(EventDefinition ev, EventResolution resolved, bool untilRemoved, EventMentions mentions, int progress, ChanceCheck storyCheck, Func<IList<EventCondition>, ChanceCheck?>? share)
+        {
+            int weeklyMorale = resolved.FromRows ? resolved.WeeklyMorale : ev.WeeklyMorale;
+            int perception = resolved.FromRows ? resolved.PerceptionModifier : ev.PerceptionModifier;
+            int sickPerWeek = resolved.FromRows ? resolved.SickPerWeek : ev.SickPerWeek;
+            var weeklyResources = resolved.FromRows ? resolved.WeeklyResources : ev.WeeklyResources;
+            _currentStronghold.ActiveEvents ??= new List<ActiveStrongholdEvent>();
+            _currentStronghold.ActiveEvents.Add(new ActiveStrongholdEvent
+            {
+                TemplateId = ev.Id,
+                Name = ev.Name,
+                Kind = ev.Kind,
+                Description = EventText.Present(ev.Description, mentions, _currentStronghold, progress, storyCheck, share),
+                WeeksRemaining = untilRemoved ? 0 : Math.Max(ev.DurationWeeks, sickPerWeek > 0 ? 1 : 0),
+                UntilRemoved = untilRemoved,
+                WeeklyMorale = weeklyMorale,
+                PerceptionModifier = perception,
+                SickPerWeek = sickPerWeek,
+                Turn = 1,
+                OngoingEffects = CopyRows(ev.OngoingEffectRows),
+                OngoingGroups = CopyRows(ev.OngoingEffectGroups),
+                SkipNextSickTick = true,
+                WeeklyResources = (weeklyResources ?? new List<EventResourceEffect>()).Select(r => new EventResourceEffect
+                {
+                    ResourceType = r.ResourceType,
+                    Amount = r.Amount
+                }).ToList()
+            });
+        }
+
+        private void StartFollowUps(List<EventFollowUp>? ups, List<string> joined)
+        {
+            if (ups == null || ups.Count == 0) return;
+            var ready = ups.Where(u => u != null && !string.IsNullOrWhiteSpace(u.EventId) && u.ChancePercent > 0).ToList();
+            foreach (var one in ready.Where(u => string.IsNullOrWhiteSpace(u.Group)))
+            {
+                if (Random.Shared.Next(100) < one.ChancePercent)
+                    LaunchFollowUp(one, joined);
+            }
+            foreach (var group in ready.Where(u => !string.IsNullOrWhiteSpace(u.Group)).GroupBy(u => u.Group))
+            {
+                var options = group.ToList();
+                int hit = Math.Min(100, options.Sum(u => u.ChancePercent));
+                if (hit <= 0 || Random.Shared.Next(100) >= hit) continue;
+                int roll = Random.Shared.Next(options.Sum(u => Math.Max(1, u.ChancePercent)));
+                int cursor = 0;
+                EventFollowUp picked = options[^1];
+                foreach (var option in options)
+                {
+                    cursor += Math.Max(1, option.ChancePercent);
+                    if (roll < cursor)
+                    {
+                        picked = option;
+                        break;
+                    }
+                }
+                LaunchFollowUp(picked, joined);
+            }
+        }
+
+        private void LaunchFollowUp(EventFollowUp up, List<string> joined)
+        {
+            string culprit = string.Empty;
+            if (up.NameAnArrival && joined != null && joined.Count > 0)
+                culprit = joined[Random.Shared.Next(joined.Count)];
+            StartLinked(up.EventId, culprit, up.LinkText);
+        }
+
+        private void StartLinked(string eventId, string? culpritName, string? linkText = null)
+        {
+            if (string.IsNullOrWhiteSpace(eventId)) return;
+            var next = EventCatalogService.GetInstance().Find(eventId);
+            if (next == null) return;
+            _currentStronghold.ActiveEvents ??= new List<ActiveStrongholdEvent>();
+            if (_currentStronghold.ActiveEvents.Any(a => a.TemplateId == next.Id)) return;
+            if (next.WaitsForChoice)
+            {
+                PreparePending(next);
+                return;
+            }
+            BeginEvent(next, untilRemoved: false, choice: null, arrivals: null, settlementId: null, forcedCulprit: culpritName, linkText: linkText, allowFollowUp: false);
+        }
+
+        private void ApplyActiveEventResources()
+        {
+            _currentStronghold.ActiveEvents ??= new List<ActiveStrongholdEvent>();
+            foreach (var ev in _currentStronghold.ActiveEvents)
+            {
+                if (!ev.UntilRemoved && ev.WeeksRemaining <= 0) continue;
+                ev.WeeklyResources ??= new List<EventResourceEffect>();
+                ev.PendingWeeklyResources ??= new List<EventResourceEffect>();
+                foreach (var effect in ev.WeeklyResources.Concat(ev.PendingWeeklyResources))
+                {
+                    if (effect.Amount == 0) continue;
+                    var resource = _currentStronghold.Resources.Find(r => r.Type == effect.ResourceType);
+                    if (resource == null) continue;
+                    bool income = effect.Amount > 0;
+                    int amount = Math.Abs(effect.Amount);
+                    if (income)
+                        resource.WeeklyProduction += amount;
+                    else
+                        resource.WeeklyConsumption += amount;
+
+                    string name = string.IsNullOrWhiteSpace(ev.Name) ? "Event" : ev.Name.Trim();
+                    if (!ev.UntilRemoved)
+                        name += $" ({Math.Max(0, ev.WeeksRemaining)}w)";
+                    resource.Sources.Add(new ResourceSource
+                    {
+                        SourceType = ResourceSourceType.Event,
+                        SourceId = ev.Id,
+                        SourceName = name,
+                        Amount = amount,
+                        IsProduction = income
+                    });
+                }
+                ev.PendingWeeklyResources.Clear();
+            }
+        }
+
+        private void RunOngoingEffects()
+        {
+            if (_currentStronghold?.ActiveEvents == null || _currentStronghold.ActiveEvents.Count == 0) return;
+            foreach (var active in _currentStronghold.ActiveEvents.ToList())
+            {
+                if (active == null) continue;
+                if (!active.UntilRemoved && active.WeeksRemaining <= 0) continue;
+                if (active.Turn < 1)
+                {
+                    active.Turn = 1;
+                    continue;
+                }
+                active.Turn++;
+                active.OngoingEffects ??= new List<EventEffect>();
+                if (active.OngoingEffects.Count == 0) continue;
+                var clock = EventClock.At(active.Turn, active.UntilRemoved ? EventClock.UntilEnded : active.WeeksRemaining, finite: true);
+                var resolved = EventResolver.ApplyOngoing(this, _currentStronghold, active, clock);
+                if (resolved.PerceptionModifier != 0)
+                {
+                    active.PerceptionModifier = resolved.PerceptionModifier;
+                    resolved.Lines.Add($"Perception {EventResolver.Signed(resolved.PerceptionModifier)} while this lasts.");
+                }
+                if (resolved.WeeklyResources.Count > 0)
+                {
+                    active.PendingWeeklyResources ??= new List<EventResourceEffect>();
+                    foreach (var item in resolved.WeeklyResources)
+                    {
+                        active.PendingWeeklyResources.Add(new EventResourceEffect
+                        {
+                            ResourceType = item.ResourceType,
+                            Amount = item.Amount
+                        });
+                        resolved.Lines.Add($"{item.ResourceType} {EventResolver.Signed(item.Amount)} this week.");
+                    }
+                }
+                var lines = resolved.Lines
+                    .Select(line => EventText.Present(line, resolved.Mentions, _currentStronghold, 0, null, null, clock))
+                    .Where(line => !string.IsNullOrWhiteSpace(line))
+                    .ToList();
+                if (lines.Count > 0)
+                {
+                    string name = string.IsNullOrWhiteSpace(active.Name) ? "Event" : active.Name;
+                    AddJournal(JournalEntryType.Event, name, string.Join(Environment.NewLine, lines));
+                }
+                StartFollowUps(resolved.FollowUps, resolved.JoinedNames);
+            }
+        }
+
+        private EventClock ClockFor(EventDefinition ev, bool untilRemoved)
+        {
+            var running = _currentStronghold.ActiveEvents?.LastOrDefault(item =>
+                item != null && item.TemplateId == ev.Id && (item.UntilRemoved || item.WeeksRemaining > 0));
+            if (running != null)
+                return EventClock.At(
+                    Math.Max(1, running.Turn),
+                    running.UntilRemoved ? EventClock.UntilEnded : running.WeeksRemaining,
+                    finite: true);
+            return EventClock.At(1, untilRemoved ? EventClock.UntilEnded : ev.DurationWeeks, finite: true);
+        }
+
+        private static List<T> CopyRows<T>(List<T>? rows)
+        {
+            if (rows == null || rows.Count == 0) return new List<T>();
+            string json = JsonSerializer.Serialize(rows, EventCatalogService.JsonOptions);
+            return JsonSerializer.Deserialize<List<T>>(json, EventCatalogService.JsonOptions) ?? new List<T>();
+        }
+
+        private void TickStrongholdEvents()
+        {
+            _currentStronghold.ActiveEvents ??= new List<ActiveStrongholdEvent>();
+            var expired = new List<ActiveStrongholdEvent>();
+            foreach (var ev in _currentStronghold.ActiveEvents)
+            {
+                if (ev.SkipNextSickTick)
+                    ev.SkipNextSickTick = false;
+                else if (ev.SickPerWeek > 0)
+                {
+                    string sick = EventResolver.Infect(_currentStronghold, ev.SickPerWeek, "fall ill");
+                    if (!string.IsNullOrEmpty(sick))
+                        AddJournal(JournalEntryType.Event, ev.Name, sick);
+                }
+                if (ev.UntilRemoved) continue;
+                ev.WeeksRemaining--;
+                if (ev.WeeksRemaining <= 0)
+                    expired.Add(ev);
+            }
+
+            foreach (var ev in expired)
+            {
+                _currentStronghold.ActiveEvents.Remove(ev);
+                AddJournal(JournalEntryType.Event, $"{ev.Name} ended", $"{ev.Name} has ended.");
+            }
+        }
+
+        public void SetSuppressRandomMarketEvents(bool suppress)
+        {
+            if (_currentStronghold.SuppressRandomMarketEvents == suppress) return;
+            _currentStronghold.SuppressRandomMarketEvents = suppress;
+            AddJournal(JournalEntryType.TradeMarketEvent,
+                suppress ? "Market notices paused" : "Market notices resume",
+                suppress
+                    ? "Random market events will not occur. Events already posted still run."
+                    : "Random market events can occur again.");
+            OnGameStateChanged();
+        }
+
+        public void PostMarketEvent(TradeMarketEvent ev)
+        {
+            if (ev == null || _currentStronghold == null) return;
+            _currentStronghold.TradeMarketEvents ??= new List<TradeMarketEvent>();
+            if (ev.UntilRemoved)
+                ev.WeeksRemaining = Math.Max(1, ev.WeeksRemaining);
+
+            if (ev.Kind != TradeMarketEventKind.Notice)
+            {
+                if (TradeService.IsRouteWideEvent(ev.Kind))
+                {
+                    _currentStronghold.TradeMarketEvents.RemoveAll(e =>
+                        e.RouteId == ev.RouteId && e.Kind == ev.Kind);
+                }
+                else if (ev.Kind == TradeMarketEventKind.DemandSpike || ev.Kind == TradeMarketEventKind.Surplus)
+                {
+                    _currentStronghold.TradeMarketEvents.RemoveAll(e =>
+                        e.RouteId == ev.RouteId && e.Kind == ev.Kind && e.ResourceType == ev.ResourceType);
+                }
+            }
+
+            RecordTradeMarketEvent(ev, notify: true);
+        }
+
+        public void UpdateMarketEvent(string id, int weeks, bool untilRemoved, string notes)
+        {
+            _currentStronghold.TradeMarketEvents ??= new List<TradeMarketEvent>();
+            var ev = _currentStronghold.TradeMarketEvents.Find(e => e.Id == id);
+            if (ev == null) return;
+            ev.Notes = notes?.Trim() ?? string.Empty;
+            if (untilRemoved)
+            {
+                ev.UntilRemoved = true;
+                ev.WeeksRemaining = Math.Max(1, ev.WeeksRemaining);
+            }
+            else if (weeks <= 0)
+            {
+                EndMarketEvent(id);
+                return;
+            }
+            else
+            {
+                ev.UntilRemoved = false;
+                ev.WeeksRemaining = weeks;
+            }
+
+            OnGameStateChanged();
+        }
+
+        public void EndMarketEvent(string id)
+        {
+            _currentStronghold.TradeMarketEvents ??= new List<TradeMarketEvent>();
+            var ev = _currentStronghold.TradeMarketEvents.Find(e => e.Id == id);
+            if (ev == null) return;
+            _currentStronghold.TradeMarketEvents.Remove(ev);
+            AddJournal(JournalEntryType.TradeMarketEvent, "Market event ended",
+                $"{ev.Summary} has ended.");
+            OnGameStateChanged();
+        }
+
+        private void ApplyStandingAdjustments()
+        {
+            _currentStronghold.StandingAdjustments ??= new List<StandingAdjustment>();
+            foreach (var adj in _currentStronghold.StandingAdjustments)
+            {
+                if (adj.Amount <= 0) continue;
+                if (!adj.UntilRemoved && adj.WeeksRemaining <= 0) continue;
+                var resource = _currentStronghold.Resources.Find(r => r.Type == adj.ResourceType);
+                if (resource == null) continue;
+
+                string name = string.IsNullOrWhiteSpace(adj.Name) ? "Adjustment" : adj.Name.Trim();
+                if (!adj.UntilRemoved)
+                    name += $" ({Math.Max(0, adj.WeeksRemaining)}w)";
+
+                if (adj.IsIncome)
+                    resource.WeeklyProduction += adj.Amount;
+                else
+                    resource.WeeklyConsumption += adj.Amount;
+
+                resource.Sources.Add(new ResourceSource
+                {
+                    SourceType = ResourceSourceType.Standing,
+                    SourceId = adj.Id,
+                    SourceName = name,
+                    Amount = adj.Amount,
+                    IsProduction = adj.IsIncome
+                });
+            }
+        }
+
+        private void TickStandingAdjustments()
+        {
+            _currentStronghold.StandingAdjustments ??= new List<StandingAdjustment>();
+            var expired = new List<StandingAdjustment>();
+            foreach (var adj in _currentStronghold.StandingAdjustments)
+            {
+                if (adj.UntilRemoved) continue;
+                adj.WeeksRemaining--;
+                if (adj.WeeksRemaining <= 0)
+                    expired.Add(adj);
+            }
+
+            foreach (var adj in expired)
+            {
+                _currentStronghold.StandingAdjustments.Remove(adj);
+                string name = string.IsNullOrWhiteSpace(adj.Name) ? "Adjustment" : adj.Name.Trim();
+                AddJournal(JournalEntryType.ResourceChange, name, $"{name} has ended.");
+            }
+        }
+
+        private static string DescribeAdjustment(StandingAdjustment adj)
+        {
+            string flow = adj.IsIncome ? "income" : "upkeep";
+            string duration = adj.UntilRemoved
+                ? "until removed"
+                : $"for {adj.WeeksRemaining} week{(adj.WeeksRemaining == 1 ? "" : "s")}";
+            return $"{adj.Name}: {adj.Amount} {adj.ResourceType} {flow} per week, {duration}.";
+        }
+
+        private JournalEntry AppendToEventJournal(string? entryId, string title, string addition, string? pendingId)
+        {
+            addition = addition?.Trim() ?? string.Empty;
+            var entry = string.IsNullOrEmpty(entryId) ? null : _currentStronghold.Journal?.Find(j => j.Id == entryId);
+            if (entry == null)
+            {
+                entry = AddJournal(JournalEntryType.Event, title, addition);
+                if (!string.IsNullOrEmpty(pendingId))
+                    entry.AddRelatedEntity(EntityType.PendingDecision, pendingId);
+                return entry;
+            }
+            if (!string.IsNullOrWhiteSpace(title))
+                entry.Title = title;
+            if (string.IsNullOrEmpty(addition))
+                return entry;
+            if (entry.Description != null && entry.Description.TrimEnd().EndsWith(addition))
+                return entry;
+            int week = _currentStronghold.CurrentWeek;
+            int year = _currentStronghold.YearsSinceFoundation;
+            string gap = Environment.NewLine + Environment.NewLine;
+            bool sameTurn = entry.Week == week && entry.Year == year;
+            if (!sameTurn)
+            {
+                string older = entry.Description?.Trim() ?? string.Empty;
+                if (!older.StartsWith("Week "))
+                    older = $"Week {entry.Week}, Year {entry.Year}{Environment.NewLine}{older}".Trim();
+                string dated = $"Week {week}, Year {year}{Environment.NewLine}{addition}";
+                entry.Description = string.IsNullOrEmpty(older) ? dated : older + gap + dated;
+            }
+            else if (string.IsNullOrWhiteSpace(entry.Description))
+                entry.Description = addition;
+            else
+                entry.Description = entry.Description.TrimEnd() + gap + addition;
+            RememberJournal(entry);
+            return entry;
+        }
+
+        private JournalEntry AddJournal(JournalEntryType type, string title, string description)
+        {
+            _currentStronghold.Journal ??= new List<JournalEntry>();
+            var entry = new JournalEntry(
+                _currentStronghold.CurrentWeek,
+                _currentStronghold.YearsSinceFoundation,
+                type,
+                title,
+                description);
+            _currentStronghold.Journal.Add(entry);
+            RememberJournal(entry);
+            return entry;
+        }
+
+        /// <summary>Keeps this entry on the weekly report for the week it was written or updated.</summary>
+        private void RememberJournal(JournalEntry entry)
+        {
+            if (entry == null || string.IsNullOrEmpty(entry.Id) || _currentStronghold == null) return;
+            if (_turnJournalStartIndex >= 0 && !_turnTouchedJournalIds.Contains(entry.Id))
+                _turnTouchedJournalIds.Add(entry.Id);
+            var report = _currentStronghold.CurrentWeeklyReport;
+            if (report == null
+                || report.Week != _currentStronghold.CurrentWeek
+                || report.Year != _currentStronghold.YearsSinceFoundation)
+                return;
+            report.TurnJournalEntryIds ??= new List<string>();
+            if (!report.TurnJournalEntryIds.Contains(entry.Id))
+                report.TurnJournalEntryIds.Add(entry.Id);
         }
 
         public void OnGameStateChanged()
@@ -2694,37 +3912,82 @@ namespace DNDStrongholdApp.Services
         // Process weekly morale changes
         private void ProcessWeeklyMorale()
         {
+            _currentStronghold.TemporaryMoraleEffects ??= new List<TemporaryMoraleEffect>();
+
             // 1. Update baseline based on current structural conditions
             UpdateMoraleBaseline();
-            
-            // 2. Calculate drift components
-            int baseDrift = CalculateBaseDrift();
-            int eventDrift = GetEventModifiers();
-            int conditionDrift = GetConditionModifiers();
-            
-            // 3. Total drift = sum of all modifiers
-            int totalDrift = baseDrift + eventDrift + conditionDrift;
-            
-            // 4. Apply drift to current morale
-            int previousMorale = _currentStronghold.CurrentMorale;
-            _currentStronghold.CurrentMorale += totalDrift;
-            _currentStronghold.CurrentMorale = Math.Clamp(_currentStronghold.CurrentMorale, 0, 100);
-            
-            // 5. Process temporary effects (reduce duration)
-            ProcessTemporaryMoraleEffects();
-            
-            // 6. Log morale change if significant
-            if (Math.Abs(totalDrift) >= 5)
+
+            bool held = _currentStronghold.MoraleHoldWeeks != 0;
+            int totalDrift = 0;
+            if (!held)
+            {
+                totalDrift = CalculateBaseDrift() + GetConditionModifiers();
+                _currentStronghold.CurrentMorale = Math.Clamp(
+                    _currentStronghold.CurrentMorale + totalDrift, 0, 100);
+            }
+            else if (_currentStronghold.MoraleHoldWeeks > 0)
+            {
+                _currentStronghold.MoraleHoldWeeks--;
+                if (_currentStronghold.MoraleHoldWeeks == 0)
+                {
+                    AddJournal(JournalEntryType.Event, "Morale",
+                        "Morale is no longer held and will drift again.");
+                }
+            }
+
+            if (!held && Math.Abs(totalDrift) >= 5)
             {
                 string changeDirection = totalDrift > 0 ? "improved" : "declined";
-                _currentStronghold.Journal.Add(new JournalEntry(
-                    _currentStronghold.CurrentWeek,
-                    _currentStronghold.YearsSinceFoundation,
-                    JournalEntryType.Event,
-                    "Morale Change",
-                    $"Stronghold morale has {changeDirection} to {_currentStronghold.CurrentMorale}."
-                ));
+                AddJournal(JournalEntryType.Event, "Morale Change",
+                    $"Stronghold morale has {changeDirection} to {_currentStronghold.CurrentMorale}.");
             }
+
+            // Events that fired this turn, and weekly morale from events still running, land after drift.
+            int weekly = GetEventModifiers();
+            if (weekly != 0)
+            {
+                _currentStronghold.CurrentMorale = Math.Clamp(
+                    _currentStronghold.CurrentMorale + weekly, 0, 100);
+            }
+            ApplyDeferredEventMorale();
+
+            ProcessTemporaryMoraleEffects();
+            TickStrongholdEvents();
+        }
+
+        private void ApplyDeferredEventMorale()
+        {
+            if (_deferredEventMorale.Count == 0) return;
+            const string mark = "\uE000";
+            int slot = 0;
+            var journal = _currentStronghold.Journal;
+            if (journal != null)
+            {
+                foreach (var entry in journal)
+                {
+                    if (entry?.Description == null || entry.Description.IndexOf(mark, StringComparison.Ordinal) < 0)
+                        continue;
+                    string text = entry.Description;
+                    int at;
+                    while ((at = text.IndexOf(mark, StringComparison.Ordinal)) >= 0 && slot < _deferredEventMorale.Count)
+                    {
+                        _currentStronghold.CurrentMorale = Math.Clamp(
+                            _currentStronghold.CurrentMorale + _deferredEventMorale[slot++], 0, 100);
+                        text = string.Concat(
+                            text.AsSpan(0, at),
+                            _currentStronghold.CurrentMorale.ToString(),
+                            text.AsSpan(at + mark.Length));
+                    }
+                    entry.Description = text;
+                }
+            }
+
+            while (slot < _deferredEventMorale.Count)
+            {
+                _currentStronghold.CurrentMorale = Math.Clamp(
+                    _currentStronghold.CurrentMorale + _deferredEventMorale[slot++], 0, 100);
+            }
+            _deferredEventMorale.Clear();
         }
 
         // Update morale baseline based on structural conditions
@@ -2741,6 +4004,7 @@ namespace DNDStrongholdApp.Services
             newBaseline += moraleBuildings.Sum(b => b.MoraleBonus);
             
             // Apply temporary effects
+            _currentStronghold.TemporaryMoraleEffects ??= new List<TemporaryMoraleEffect>();
             foreach (var effect in _currentStronghold.TemporaryMoraleEffects)
             {
                 newBaseline += effect.MoraleBonus;
@@ -2760,14 +4024,17 @@ namespace DNDStrongholdApp.Services
                 return 0; // At baseline
         }
 
-        // Get event-based morale modifiers
+        // Weekly morale from stronghold events still running, applied after this week's drift.
+        // Immediate morale from an event that started this turn is applied with it.
         private int GetEventModifiers()
         {
+            _currentStronghold.ActiveEvents ??= new List<ActiveStrongholdEvent>();
             int drift = 0;
-            
-            // TODO: Add mission results, NPC deaths, abandonments, feast events
-            // This will be implemented when we integrate with the event system
-            
+            foreach (var ev in _currentStronghold.ActiveEvents)
+            {
+                if (!ev.UntilRemoved && ev.WeeksRemaining <= 0) continue;
+                drift += ev.WeeklyMorale;
+            }
             return drift;
         }
 
@@ -2788,21 +4055,18 @@ namespace DNDStrongholdApp.Services
         // Process temporary morale effects (reduce duration)
         private void ProcessTemporaryMoraleEffects()
         {
+            _currentStronghold.TemporaryMoraleEffects ??= new List<TemporaryMoraleEffect>();
             var effectsToRemove = new List<TemporaryMoraleEffect>();
-            
+
             foreach (var effect in _currentStronghold.TemporaryMoraleEffects)
             {
                 effect.DurationWeeks--;
                 if (effect.DurationWeeks <= 0)
-                {
                     effectsToRemove.Add(effect);
-                }
             }
-            
+
             foreach (var effect in effectsToRemove)
-            {
-                _currentStronghold.TemporaryMoraleEffects.Remove(effect);
-            }
+                EndMoraleEffect(effect, expired: true);
         }
 
         // Get current morale status
@@ -2821,15 +4085,46 @@ namespace DNDStrongholdApp.Services
         // Add temporary morale effect
         public void AddTemporaryMoraleEffect(string name, int bonus, int durationWeeks, string description)
         {
+            _currentStronghold.TemporaryMoraleEffects ??= new List<TemporaryMoraleEffect>();
+            int before = _currentStronghold.CurrentMorale;
+            ChangeMorale(bonus);
             var effect = new TemporaryMoraleEffect
             {
-                Name = name,
+                Name = string.IsNullOrWhiteSpace(name) ? "Morale effect" : name.Trim(),
                 MoraleBonus = bonus,
-                DurationWeeks = durationWeeks,
-                Description = description
+                DurationWeeks = Math.Max(1, durationWeeks),
+                Description = description?.Trim() ?? string.Empty,
+                AppliedDelta = _currentStronghold.CurrentMorale - before
             };
-            
+
             _currentStronghold.TemporaryMoraleEffects.Add(effect);
+            UpdateMoraleBaseline();
+            string shift = bonus > 0 ? $"+{bonus}" : bonus.ToString();
+            AddJournal(JournalEntryType.Event, effect.Name,
+                $"{effect.Name} ({shift}) affects morale for {effect.DurationWeeks} week{(effect.DurationWeeks == 1 ? "" : "s")}." +
+                (string.IsNullOrWhiteSpace(effect.Description) ? "" : " " + effect.Description));
+            OnGameStateChanged();
+        }
+
+        public void RemoveTemporaryMoraleEffect(string id)
+        {
+            _currentStronghold.TemporaryMoraleEffects ??= new List<TemporaryMoraleEffect>();
+            var effect = _currentStronghold.TemporaryMoraleEffects.Find(e => e.Id == id);
+            if (effect == null) return;
+            EndMoraleEffect(effect, expired: false);
+            OnGameStateChanged();
+        }
+
+        private void EndMoraleEffect(TemporaryMoraleEffect effect, bool expired)
+        {
+            _currentStronghold.TemporaryMoraleEffects.Remove(effect);
+            if (effect.AppliedDelta != 0)
+                ChangeMorale(-effect.AppliedDelta);
+            UpdateMoraleBaseline();
+            AddJournal(JournalEntryType.Event, effect.Name,
+                expired
+                    ? $"{effect.Name} has ended. Morale is {_currentStronghold.CurrentMorale}."
+                    : $"{effect.Name} was ended. Morale is {_currentStronghold.CurrentMorale}.");
         }
 
         // Event-based morale changes

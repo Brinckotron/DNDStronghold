@@ -419,6 +419,7 @@ namespace DNDStrongholdApp.Forms
             projectsDataGrid.Columns.Add("ProjectName", "Project Name");
             projectsDataGrid.Columns.Add("MinLevel", "Min Level");
             projectsDataGrid.Columns.Add("Duration", "Duration");
+            projectsDataGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "CanRepeat", HeaderText = "Can repeat" });
             var outcomeCol = new DataGridViewComboBoxColumn { Name = "Outcome", HeaderText = "Outcome" };
             outcomeCol.Items.AddRange("Table", "Hybrid", "InApp");
             projectsDataGrid.Columns.Add(outcomeCol);
@@ -573,6 +574,7 @@ namespace DNDStrongholdApp.Forms
                     proj.projectName,
                     proj.minLevel,
                     proj.durationWeeks,
+                    proj.canRepeat,
                     string.IsNullOrEmpty(proj.outcomeType) ? "InApp" : proj.outcomeType,
                     string.IsNullOrEmpty(proj.roll) ? "None" : proj.roll,
                     proj.minWorkers > 0 ? proj.minWorkers : 1,
@@ -743,6 +745,7 @@ namespace DNDStrongholdApp.Forms
                         projectName = row.Cells["ProjectName"].Value.ToString(),
                         minLevel = minLevel,
                         durationWeeks = duration,
+                        canRepeat = CellChecked(row, "CanRepeat"),
                         outcomeType = Convert.ToString(row.Cells["Outcome"].Value) ?? "InApp",
                         roll = Convert.ToString(row.Cells["Roll"].Value) ?? "None",
                         minWorkers = minWorkers > 0 ? minWorkers : 1,
@@ -963,6 +966,7 @@ namespace DNDStrongholdApp.Forms
                         projectName = row.Cells["ProjectName"].Value.ToString(),
                         minLevel = minLevel,
                         durationWeeks = duration,
+                        canRepeat = CellChecked(row, "CanRepeat"),
                         outcomeType = Convert.ToString(row.Cells["Outcome"].Value) ?? "InApp",
                         roll = Convert.ToString(row.Cells["Roll"].Value) ?? "None",
                         minWorkers = minWorkers > 0 ? minWorkers : 1,
@@ -975,6 +979,13 @@ namespace DNDStrongholdApp.Forms
                     });
                 }
             }
+        }
+
+        private static bool CellChecked(DataGridViewRow row, string column)
+        {
+            var value = row.Cells[column].Value;
+            if (value is bool flag) return flag;
+            return string.Equals(Convert.ToString(value), "true", StringComparison.OrdinalIgnoreCase);
         }
 
         private static string FormatCostList(List<ResourceCostInfo>? costs)

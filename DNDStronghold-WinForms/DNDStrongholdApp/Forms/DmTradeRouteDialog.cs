@@ -20,6 +20,7 @@ namespace DNDStrongholdApp.Forms
         private ComboBox _foundingCombo;
         private TextBox _routeNotes;
         private CheckBox _lockRates;
+        private CheckBox _holdMarket;
         private CheckedListBox _specialtyList;
         private CheckedListBox _demandList;
         private DataGridView _ratesGrid;
@@ -27,6 +28,7 @@ namespace DNDStrongholdApp.Forms
         private ComboBox _eventKind;
         private ComboBox _eventResource;
         private NumericUpDown _eventWeeks;
+        private CheckBox _eventUntil;
         private TextBox _eventNotes;
 
         public TradeMarketEvent? CreatedEvent { get; private set; }
@@ -68,7 +70,13 @@ namespace DNDStrongholdApp.Forms
                 AutoSize = true,
                 Checked = true
             };
-            _routeNotes = new TextBox { Location = new Point(120, 72), Width = 800, Height = 82, Multiline = true, ScrollBars = ScrollBars.Vertical };
+            _holdMarket = new CheckBox
+            {
+                Text = "Hold prices and demand (no weekly drift)",
+                Location = new Point(380, 68),
+                AutoSize = true
+            };
+            _routeNotes = new TextBox { Location = new Point(120, 96), Width = 800, Height = 58, Multiline = true, ScrollBars = ScrollBars.Vertical };
             top.Controls.Add(new Label { Text = "Name:", Location = new Point(10, 12), AutoSize = true });
             top.Controls.Add(_nameBox);
             top.Controls.Add(new Label { Text = "Type:", Location = new Point(10, 44), AutoSize = true });
@@ -80,7 +88,8 @@ namespace DNDStrongholdApp.Forms
             top.Controls.Add(new Label { Text = "Founded:", Location = new Point(670, 12), AutoSize = true });
             top.Controls.Add(_foundingCombo);
             top.Controls.Add(_lockRates);
-            top.Controls.Add(new Label { Text = "Route notes:", Location = new Point(10, 76), AutoSize = true });
+            top.Controls.Add(_holdMarket);
+            top.Controls.Add(new Label { Text = "Route notes:", Location = new Point(10, 100), AutoSize = true });
             top.Controls.Add(_routeNotes);
 
             var lists = new Panel { Dock = DockStyle.Left, Width = 260, Padding = new Padding(10) };
@@ -162,6 +171,13 @@ namespace DNDStrongholdApp.Forms
             if (_eventResource.Items.Count > 0)
                 _eventResource.SelectedIndex = 0;
             _eventWeeks = new NumericUpDown { Location = new Point(524, 58), Width = 70, Minimum = 1, Maximum = 52, Value = 3 };
+            _eventUntil = new CheckBox
+            {
+                Text = "Until I remove it",
+                Location = new Point(610, 60),
+                AutoSize = true
+            };
+            _eventUntil.CheckedChanged += (_, _) => _eventWeeks.Enabled = _postEvent.Checked && !_eventUntil.Checked;
             _eventNotes = new TextBox { Location = new Point(12, 96), Width = 920, Height = 56, Multiline = true, ScrollBars = ScrollBars.Vertical };
             eventBox.Controls.Add(_postEvent);
             eventBox.Controls.Add(new Label { Text = "Kind:", Location = new Point(12, 42), AutoSize = true });
@@ -170,6 +186,7 @@ namespace DNDStrongholdApp.Forms
             eventBox.Controls.Add(_eventResource);
             eventBox.Controls.Add(new Label { Text = "Weeks:", Location = new Point(524, 42), AutoSize = true });
             eventBox.Controls.Add(_eventWeeks);
+            eventBox.Controls.Add(_eventUntil);
             eventBox.Controls.Add(new Label { Text = "Notes:", Location = new Point(12, 82), AutoSize = true });
             eventBox.Controls.Add(_eventNotes);
             _postEvent.CheckedChanged += (_, _) => UpdateEventFields();
@@ -208,6 +225,7 @@ namespace DNDStrongholdApp.Forms
             _statusCombo.SelectedItem = _route.Status.ToString();
             _foundingCombo.SelectedItem = _route.FoundingQuality.ToString();
             _routeNotes.Text = _route.Notes ?? "";
+            _holdMarket.Checked = _route.HoldMarket;
             for (int i = 0; i < _specialtyList.Items.Count; i++)
             {
                 var t = Enum.Parse<ResourceType>(_specialtyList.Items[i].ToString()!);
@@ -238,7 +256,8 @@ namespace DNDStrongholdApp.Forms
             bool post = _postEvent.Checked;
             var kind = SelectedKind();
             _eventKind.Enabled = post;
-            _eventWeeks.Enabled = post;
+            _eventWeeks.Enabled = post && !_eventUntil.Checked;
+            _eventUntil.Enabled = post;
             _eventNotes.Enabled = post;
             _eventResource.Enabled = post && KindNeedsResource(kind);
         }
@@ -359,6 +378,7 @@ namespace DNDStrongholdApp.Forms
                     Kind = kind,
                     ResourceType = resource,
                     WeeksRemaining = (int)_eventWeeks.Value,
+                    UntilRemoved = _eventUntil.Checked,
                     Notes = notes
                 };
             }
@@ -367,6 +387,7 @@ namespace DNDStrongholdApp.Forms
             _route.SettlementType = Enum.Parse<SettlementType>(_typeCombo.SelectedItem?.ToString() ?? "Town");
             _route.DistanceWeeks = (int)_distance.Value;
             _route.Status = status;
+            _route.HoldMarket = _holdMarket.Checked;
             _route.FoundingQuality = Enum.Parse<ProjectResultTier>(_foundingCombo.SelectedItem?.ToString() ?? "Success");
             _route.Notes = _routeNotes.Text.Trim();
             _route.Specialty = CheckedTypes(_specialtyList);

@@ -278,6 +278,24 @@ namespace DNDStrongholdApp.Services
                 r.DestinationId == destinationId && r.Status == TradeRouteStatus.Open);
         }
 
+        /// <summary>True when reputation is too low and this destination has not been waived.</summary>
+        public static bool ReputationBlocks(Stronghold? stronghold, TradeDestination? dest)
+        {
+            if (dest == null) return true;
+            if (stronghold == null) return true;
+            if (stronghold.Reputation >= dest.MinReputation) return false;
+            stronghold.WaivedDestinationIds ??= new List<string>();
+            return !stronghold.WaivedDestinationIds.Contains(dest.Id);
+        }
+
+        public static void WaiveReputation(Stronghold stronghold, string destinationId)
+        {
+            if (stronghold == null || string.IsNullOrWhiteSpace(destinationId)) return;
+            stronghold.WaivedDestinationIds ??= new List<string>();
+            if (!stronghold.WaivedDestinationIds.Contains(destinationId))
+                stronghold.WaivedDestinationIds.Add(destinationId);
+        }
+
         public static bool HasPendingEstablish(Stronghold? stronghold, string? destinationId, string? exceptBuildingId = null)
         {
             if (stronghold?.Buildings == null || string.IsNullOrEmpty(destinationId)) return false;
@@ -708,6 +726,9 @@ namespace DNDStrongholdApp.Services
             var catalog = TradeDestinationService.GetInstance();
             foreach (var route in stronghold.TradeRoutes.Where(r => r.Status == TradeRouteStatus.Open))
             {
+                if (route.HoldMarket)
+                    continue;
+
                 EnsureRouteStock(route);
                 var dest = catalog.GetById(route.DestinationId);
                 foreach (var rate in route.Rates)
@@ -868,6 +889,13 @@ namespace DNDStrongholdApp.Services
         {
             foreach (var ev in stronghold.TradeMarketEvents.ToList())
             {
+                if (ev.UntilRemoved)
+                {
+                    if (ev.WeeksRemaining < 1)
+                        ev.WeeksRemaining = 1;
+                    continue;
+                }
+
                 ev.WeeksRemaining--;
                 if (ev.WeeksRemaining <= 0)
                     stronghold.TradeMarketEvents.Remove(ev);

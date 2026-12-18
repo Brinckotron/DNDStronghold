@@ -31,6 +31,7 @@ namespace DNDStrongholdApp.Forms
         private Panel _missionPanel;
         private Button _beginProjectButton;
         private Button _cancelButton;
+        private CheckBox _repeatCheck;
         private Panel _setupPanel;
         private readonly string? _preselectProjectName;
         private readonly string? _preselectRouteId;
@@ -121,6 +122,13 @@ namespace DNDStrongholdApp.Forms
             BuildSetupControls();
 
             var buttonPanel = new Panel { Dock = DockStyle.Fill };
+            _repeatCheck = new CheckBox
+            {
+                Text = "Repeat until cancelled",
+                AutoSize = true,
+                Location = new Point(12, 16),
+                Visible = false
+            };
             _beginProjectButton = new Button
             {
                 Text = "Begin Project",
@@ -141,6 +149,7 @@ namespace DNDStrongholdApp.Forms
                 _cancelButton.Location = new Point(buttonPanel.Width - 100, 8);
             };
             _beginProjectButton.Click += BeginProjectButton_Click;
+            buttonPanel.Controls.Add(_repeatCheck);
             buttonPanel.Controls.Add(_beginProjectButton);
             buttonPanel.Controls.Add(_cancelButton);
 
@@ -398,6 +407,7 @@ namespace DNDStrongholdApp.Forms
                 _beginProjectButton.Enabled = false;
                 _establishPanel.Visible = false;
                 _missionPanel.Visible = false;
+                _repeatCheck.Visible = false;
                 _hintLabel.Text = "Select a project.";
                 return;
             }
@@ -410,6 +420,8 @@ namespace DNDStrongholdApp.Forms
             bool isMission = string.Equals(project.Name, "Trade Mission", StringComparison.OrdinalIgnoreCase);
             _establishPanel.Visible = isEstablish;
             _missionPanel.Visible = isMission;
+            _repeatCheck.Visible = project.CanRepeat;
+            _repeatCheck.Checked = project.CanRepeat;
             if (isMission)
             {
                 LoadRoutes();
@@ -477,7 +489,7 @@ namespace DNDStrongholdApp.Forms
             else if (string.Equals(project.Name, "Establish Trade Route", StringComparison.OrdinalIgnoreCase))
                 _hintLabel.Text = "Begin Project opens a destination list (catalog or custom route).";
             else if (string.Equals(project.Name, "Trade Fair", StringComparison.OrdinalIgnoreCase))
-                _hintLabel.Text = "Begin Project asks which good the fair is focused on.";
+                _hintLabel.Text = "Begin Project asks which good the fair is focused on. If Repeat is checked, that cost is paid again each time the fair finishes.";
             else if (string.Equals(project.Name, "Trade Mission", StringComparison.OrdinalIgnoreCase) && _routeList.Items.Count == 0)
                 _hintLabel.Text = "No open trade routes. Finish Establish Trade Route first.";
             else if (string.Equals(project.Name, "Trade Mission", StringComparison.OrdinalIgnoreCase) && !destOk)
@@ -490,6 +502,8 @@ namespace DNDStrongholdApp.Forms
                 _hintLabel.Text = "Begin Project opens the cargo dialog for this route's rates.";
             else if (!canAfford)
                 _hintLabel.Text = "Not enough resources for the listed cost.";
+            else if (project.CanRepeat)
+                _hintLabel.Text = "Checked projects pay their cost again each time they finish, until you stop them.";
             else
                 _hintLabel.Text = "";
         }
@@ -523,6 +537,7 @@ namespace DNDStrongholdApp.Forms
                 project.DC = project.Difficulty.GetDC();
             }
             project.Commission = _commissionBox.Text.Trim();
+            project.Repeat = project.CanRepeat && _repeatCheck.Checked;
 
             if (string.Equals(project.Name, "Trade Fair", StringComparison.OrdinalIgnoreCase))
             {

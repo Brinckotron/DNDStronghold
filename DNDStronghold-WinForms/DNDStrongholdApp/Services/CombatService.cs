@@ -24,7 +24,8 @@ namespace DNDStrongholdApp.Services
             var catalog = LoadBuildingData();
             snapshot.BuildingDefense = SumBuildingDefense(stronghold, catalog, snapshot.BuildingLines);
             snapshot.NpcCombat = SumNpcCombat(stronghold, snapshot);
-            snapshot.Perception = SumWatchtowerPerception(stronghold, snapshot);
+            snapshot.EventPerception = stronghold.ActiveEvents?.Sum(e => e.PerceptionModifier) ?? 0;
+            snapshot.Perception = SumWatchtowerPerception(stronghold, snapshot) + snapshot.EventPerception;
             snapshot.TotalDefense = snapshot.BuildingDefense + snapshot.NpcCombat;
             snapshot.RoundOneDefense = snapshot.NpcCombat;
             return snapshot;
@@ -320,6 +321,15 @@ namespace DNDStrongholdApp.Services
             party.Surprise = party.Stats.Stealth > snapshot.Perception;
         }
 
+        /// <summary>The party a faction sends, with surprise already decided. The battle itself is unchanged.</summary>
+        public static RaidingParty CreateDetectedParty(Stronghold stronghold, EnemyFaction faction)
+        {
+            faction.Normalize();
+            var party = CreateParty(faction);
+            ApplyDetection(party, Calculate(stronghold));
+            return party;
+        }
+
         public static RaidingParty? TryCreateWeeklyRaid(Stronghold stronghold)
         {
             if (stronghold?.EnemyFactions == null || stronghold.EnemyFactions.Count == 0)
@@ -364,7 +374,8 @@ namespace DNDStrongholdApp.Services
                 ? "The raid was not detected (Surprise). Building Defense is ignored in round 1."
                 : "The raid was detected. The stronghold mounts a regular defense.");
             sb.AppendLine();
-            sb.AppendLine($"Perception: {snapshot.Perception} ({snapshot.LookoutCount} lookout(s)).");
+            string perceptionNote = snapshot.EventPerception == 0 ? "" : $" (events {snapshot.EventPerception:+#;-#;0})";
+            sb.AppendLine($"Perception: {snapshot.Perception} ({snapshot.LookoutCount} lookout(s)){perceptionNote}.");
             sb.AppendLine($"Defense: {snapshot.TotalDefense} (buildings {snapshot.BuildingDefense} + fighters {snapshot.NpcCombat} from {snapshot.FighterCount} NPC(s)).");
             if (party.Surprise)
                 sb.AppendLine($"Round 1 Defense (no buildings): {snapshot.RoundOneDefense}.");

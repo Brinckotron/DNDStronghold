@@ -50,7 +50,8 @@ namespace DNDStrongholdApp.Models
         Building,
         NPC,
         Mission,
-        Resource
+        Resource,
+        PendingDecision
     }
 
     public enum JournalEntryType
@@ -98,6 +99,23 @@ namespace DNDStrongholdApp.Models
 
     public static class JournalDisplay
     {
+        /// <summary>Journal text for the current viewer. Mark lines stay in the save and show only in DM mode.</summary>
+        public static string VisibleText(string? description, bool dmMode)
+        {
+            if (string.IsNullOrEmpty(description)) return string.Empty;
+            if (dmMode) return description;
+            var kept = description.Replace("\r\n", "\n").Split('\n')
+                .Where(line => !IsMarkLine(line));
+            return string.Join(Environment.NewLine, kept).Trim();
+        }
+
+        public static bool IsMarkLine(string? line)
+        {
+            string text = line?.Trim() ?? string.Empty;
+            return text.StartsWith("Marked:", StringComparison.OrdinalIgnoreCase)
+                || text.StartsWith("Mark removed:", StringComparison.OrdinalIgnoreCase);
+        }
+
         public static string KindLabel(JournalEntryType type) => type switch
         {
             JournalEntryType.BuildingPlanned => "Building planned",

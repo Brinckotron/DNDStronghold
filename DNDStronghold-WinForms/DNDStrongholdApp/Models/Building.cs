@@ -1187,9 +1187,15 @@ namespace DNDStrongholdApp.Models
         public int? D20Total { get; set; }
         public string OutcomeNotes { get; set; } = string.Empty;
         public bool HasTicked { get; set; }
+        /// <summary>The catalog allows this project to be set to repeat.</summary>
+        public bool CanRepeat { get; set; }
+        /// <summary>When true, the project starts another run after it finishes, until the player stops it.</summary>
+        public bool Repeat { get; set; }
 
         public bool HasDeparted => HasTicked || TimeRemaining < Duration;
         public bool CanCancelSameTurn => !HasDeparted && TimeRemaining > 0;
+        /// <summary>A repeating run can be stopped after it has left. The cost already paid is not returned.</summary>
+        public bool CanStopRepeat => Repeat && HasDeparted && TimeRemaining > 0;
 
         public bool IsTradeMission =>
             string.Equals(Name, "Trade Mission", StringComparison.OrdinalIgnoreCase);
@@ -1346,5 +1352,7 @@ namespace DNDStrongholdApp.Models
         public List<string> setupPrompts { get; set; } = new List<string>();
         public List<string> bonusSkills { get; set; } = new List<string>();
         public List<ResourceCostInfo> successYield { get; set; } = new List<ResourceCostInfo>();
+        /// <summary>When true, the start dialog offers a repeat checkbox. The player still has to check it.</summary>
+        public bool canRepeat { get; set; }
     }
 } 

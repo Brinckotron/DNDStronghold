@@ -188,9 +188,24 @@ public partial class MainDashboard : Form
         };
         ToolStripMenuItem triggerRaidItem = new ToolStripMenuItem("Trigger Raid");
         triggerRaidItem.Click += TriggerRaidItem_Click;
+        ToolStripMenuItem standingItem = new ToolStripMenuItem("Standing Income and Upkeep");
+        standingItem.Click += (_, _) => ShowStandingAdjustments();
+        ToolStripMenuItem moraleItem = new ToolStripMenuItem("Morale");
+        moraleItem.Click += (_, _) => ShowDmMorale();
+        ToolStripMenuItem marketEventsItem = new ToolStripMenuItem("Market Events");
+        marketEventsItem.Click += (_, _) => ShowMarketEvents();
+        ToolStripMenuItem eventDataItem = new ToolStripMenuItem("Event Data Editor");
+        eventDataItem.Click += (_, _) => ShowEventDataEditor();
+        ToolStripMenuItem strongholdEventsItem = new ToolStripMenuItem("Stronghold Events");
+        strongholdEventsItem.Click += (_, _) => ShowStrongholdEvents();
         toolsMenu.DropDownItems.Add(factionEditorItem);
         toolsMenu.DropDownItems.Add(availableBuildingsItem);
         toolsMenu.DropDownItems.Add(triggerRaidItem);
+        toolsMenu.DropDownItems.Add(standingItem);
+        toolsMenu.DropDownItems.Add(moraleItem);
+        toolsMenu.DropDownItems.Add(marketEventsItem);
+        toolsMenu.DropDownItems.Add(eventDataItem);
+        toolsMenu.DropDownItems.Add(strongholdEventsItem);
 
         var dmToolsSeparator = new ToolStripSeparator();
         toolsMenu.DropDownItems.Add(dmToolsSeparator);
@@ -200,6 +215,11 @@ public partial class MainDashboard : Form
         _dmToolMenuItems.Add(factionEditorItem);
         _dmToolMenuItems.Add(availableBuildingsItem);
         _dmToolMenuItems.Add(triggerRaidItem);
+        _dmToolMenuItems.Add(standingItem);
+        _dmToolMenuItems.Add(moraleItem);
+        _dmToolMenuItems.Add(marketEventsItem);
+        _dmToolMenuItems.Add(eventDataItem);
+        _dmToolMenuItems.Add(strongholdEventsItem);
         _dmToolMenuItems.Add(dmToolsSeparator);
 
         // Add DM Mode toggle
@@ -736,6 +756,7 @@ public partial class MainDashboard : Form
         listView.Dock = DockStyle.Fill;
         listView.View = View.Details;
         listView.FullRowSelect = true;
+        listView.ShowItemToolTips = true;
         listView.Tag = "RecentEventsList";
         
         // Add columns
@@ -966,6 +987,27 @@ public partial class MainDashboard : Form
         };
         adjustButton.Click += AdjustResourceButton_Click;
 
+        Button standingButton = new Button
+        {
+            Text = "Standing income and upkeep",
+            Width = 200,
+            Height = 38,
+            Tag = "StandingAdjustmentsButton",
+            Margin = new Padding(8, 8, 0, 0),
+            Visible = _gameStateService.DMMode
+        };
+        standingButton.Click += (_, _) => ShowStandingAdjustments();
+
+        var buttonRow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            AutoSize = true
+        };
+        buttonRow.Controls.Add(adjustButton);
+        buttonRow.Controls.Add(standingButton);
+
         // Add controls to details layout (label, value)
         detailsLayout.Controls.Add(nameLabel, 0, 0);
         detailsLayout.Controls.Add(nameValueLabel, 1, 0);
@@ -981,7 +1023,8 @@ public partial class MainDashboard : Form
         detailsLayout.Controls.Add(consumptionValueLabel, 1, 5);
         detailsLayout.Controls.Add(consumptionSourcesListView, 0, 6);
         detailsLayout.SetColumnSpan(consumptionSourcesListView, 2);
-        detailsLayout.Controls.Add(adjustButton, 1, 8);
+        detailsLayout.Controls.Add(buttonRow, 0, 8);
+        detailsLayout.SetColumnSpan(buttonRow, 2);
 
         detailsGroupBox.Controls.Add(detailsLayout);
         detailsPanel.Controls.Add(detailsGroupBox);
@@ -1330,6 +1373,7 @@ public partial class MainDashboard : Form
         journalList.Columns.Add("Kind", 130);
         journalList.Columns.Add("Title", 280);
         journalList.SelectedIndexChanged += JournalListView_SelectedIndexChanged;
+        journalList.DoubleClick += JournalEntry_DoubleClick;
         journalList.Resize += (_, _) =>
         {
             if (journalList.Columns.Count >= 3)
@@ -1517,6 +1561,7 @@ public partial class MainDashboard : Form
         turnJournalList.Columns.Add("Kind", 110);
         turnJournalList.Columns.Add("Title", 220);
         turnJournalList.SelectedIndexChanged += WeeklyReportJournalList_SelectedIndexChanged;
+        turnJournalList.DoubleClick += JournalEntry_DoubleClick;
         var turnJournalDetail = new TextBox
         {
             Dock = DockStyle.Fill,
@@ -1568,6 +1613,15 @@ public partial class MainDashboard : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 68F));
 
         var eventsBox = new GroupBox { Text = "Market events", Dock = DockStyle.Fill, Tag = "TradeEventsBox" };
+        var eventsLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            RowCount = 2,
+            ColumnCount = 1,
+            Tag = "TradeEventsLayout"
+        };
+        eventsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        eventsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, _gameStateService.DMMode ? 40F : 0F));
         var eventsList = new ListView
         {
             Dock = DockStyle.Fill,
@@ -1578,8 +1632,19 @@ public partial class MainDashboard : Form
             Tag = "TradeEventsList"
         };
         eventsList.Columns.Add("Event", 640);
-        eventsList.Columns.Add("Weeks", 70);
-        eventsBox.Controls.Add(eventsList);
+        eventsList.Columns.Add("Weeks", 110);
+        var manageEventsButton = new Button
+        {
+            Text = "Manage events",
+            Dock = DockStyle.Fill,
+            Tag = "ManageMarketEventsButton",
+            Visible = _gameStateService.DMMode,
+            Margin = new Padding(0, 4, 0, 0)
+        };
+        manageEventsButton.Click += (_, _) => ShowMarketEvents();
+        eventsLayout.Controls.Add(eventsList, 0, 0);
+        eventsLayout.Controls.Add(manageEventsButton, 0, 1);
+        eventsBox.Controls.Add(eventsLayout);
         eventsBox.Resize += (_, _) =>
         {
             if (eventsList.Columns.Count >= 2)
@@ -2691,6 +2756,10 @@ public partial class MainDashboard : Form
 
     private void NextTurnButton_Click(object sender, EventArgs e)
     {
+        // Same kind of stop as the rationing warning: this press does not start the week.
+        if (PresentDueDecisions())
+            return;
+
         var confirm = MessageBox.Show(
             this,
             $"Advance to week {_stronghold.CurrentWeek + 1}?\n\nThis cannot be undone.",
@@ -2723,14 +2792,129 @@ public partial class MainDashboard : Form
 
     private void AdvanceWeekWithEvents()
     {
+        // Set before AdvanceWeek so the GameStateChanged refresh selects the new report.
+        _openWeeklyReportAfterTurn = true;
         MaybeShowBankruptcyNotice();
         _gameStateService.BeginTurnJournalCapture();
         ResolveRaids();
         _gameStateService.AdvanceWeek();
+        PresentPendingEvent();
         ResolveCompletedProjects();
-        _openWeeklyReportAfterTurn = true;
         if (_tabControl != null && _tabControl.TabPages.Count > TabIndexWeeklyReport)
+        {
             _tabControl.SelectedIndex = TabIndexWeeklyReport;
+            // SelectedIndexChanged does not fire when already on this tab.
+            RefreshWeeklyReportTab();
+        }
+    }
+
+    /// <summary>Shows every decision whose wait is up. True when one was shown, so this press does not advance the week.</summary>
+    private bool PresentDueDecisions()
+    {
+        bool shown = false;
+        var seen = new HashSet<string>();
+        while (true)
+        {
+            _stronghold.SyncPendingDecisions();
+            var next = _stronghold.PendingDecisions
+                .Where(p => !seen.Contains(p.Id) && DecisionDueThisTurn(p))
+                .OrderBy(p => p.WeeksWaiting)
+                .ThenBy(p => p.Id)
+                .FirstOrDefault();
+            if (next == null) break;
+            seen.Add(next.Id);
+            shown = true;
+            PresentOnePending(next.Id, forceNow: true);
+        }
+        return shown;
+    }
+
+    private bool DecisionDueThisTurn(PendingStrongholdDecision pending)
+    {
+        var ev = EventCatalogService.GetInstance().Find(pending.EventId);
+        ev?.Normalize();
+        return ev != null && ev.DecisionDueThisTurn(pending.WeeksWaiting);
+    }
+
+    private void PresentPendingEvent()
+    {
+        var seen = new HashSet<string>();
+        while (true)
+        {
+            _stronghold.SyncPendingDecisions();
+            var next = _stronghold.PendingDecisions
+                .Where(p => !seen.Contains(p.Id))
+                .OrderBy(p => p.WeeksWaiting)
+                .ThenBy(p => p.Id)
+                .FirstOrDefault();
+            if (next == null) break;
+            seen.Add(next.Id);
+            PresentOnePending(next.Id);
+        }
+    }
+
+    private void PresentOnePending(string pendingId, bool forceNow = false)
+    {
+        _stronghold.SyncPendingDecisions();
+        var pending = _stronghold.PendingDecisions.Find(p => p.Id == pendingId);
+        if (pending == null) return;
+        var ev = EventCatalogService.GetInstance().Find(pending.EventId);
+        if (ev == null || ev.Choices.Count == 0)
+        {
+            _stronghold.PendingDecisions.Remove(pending);
+            _stronghold.SyncPendingDecisions();
+            return;
+        }
+        ev.Normalize();
+        bool applyRules = true;
+        while (true)
+        {
+            if (applyRules)
+            {
+                EventService.ApplyProgressRules(_stronghold, ev, pending);
+                _gameStateService.NoteEventProgress(pending.Id);
+            }
+            applyRules = true;
+            bool allowLater = !forceNow && ev.AllowLaterDecision && !ev.DecisionIsDue(pending.WeeksWaiting);
+            var place = _gameStateService.SettlementForPending(pending.Id);
+            string story = _gameStateService.StoryForPending(pending, ev, place);
+            var choices = ev.Choices.Where(c => EventPlaces.ChoiceAvailable(_stronghold, c, pending.Progress, pending.Id)).ToList();
+            using var dialog = new EventDecisionDialog(ev, story, choices, allowLater, pending.WeeksWaiting);
+            if (dialog.ShowDialog(this) != DialogResult.OK || dialog.Choice == null)
+                return;
+            if (dialog.Choice.KeepsPending)
+            {
+                _gameStateService.ApplyPendingChoice(pending.Id, dialog.Choice);
+                EventService.ApplyChoiceProgress(_stronghold, pending, dialog.Choice);
+                applyRules = true;
+                continue;
+            }
+            _gameStateService.ResolvePendingDecision(pending.Id, dialog.Choice.Id);
+            return;
+        }
+    }
+
+    private void OpenPendingFromJournal(string? entryId)
+    {
+        if (string.IsNullOrEmpty(entryId)) return;
+        var entry = _stronghold.Journal?.Find(j => j.Id == entryId);
+        if (entry == null) return;
+        _stronghold.SyncPendingDecisions();
+        PendingStrongholdDecision? pending = null;
+        var related = entry.RelatedEntities?.FirstOrDefault(r => r.Type == EntityType.PendingDecision);
+        if (related != null)
+            pending = _stronghold.PendingDecisions.Find(p => p.Id == related.Id);
+        if (pending == null && entry.Type == JournalEntryType.Event)
+        {
+            pending = _stronghold.PendingDecisions.FirstOrDefault(p =>
+            {
+                var ev = EventCatalogService.GetInstance().Find(p.EventId);
+                return ev != null && entry.Title != null
+                    && entry.Title.Contains(ev.Name, StringComparison.OrdinalIgnoreCase);
+            });
+        }
+        if (pending == null) return;
+        PresentOnePending(pending.Id);
     }
 
     /// <summary>
@@ -2764,14 +2948,16 @@ public partial class MainDashboard : Form
 
     private void ResolveRaids()
     {
-        _stronghold.EnsureCombatDefaults();
-        var party = CombatService.TryCreateWeeklyRaid(_stronghold);
-        if (party == null) return;
-        ShowRaid(party);
+        foreach (var faction in _gameStateService.DrawWeeklyRaids())
+        {
+            var party = CombatService.CreateDetectedParty(_stronghold, faction);
+            ShowRaid(party);
+        }
     }
 
     private void ShowRaid(RaidingParty party)
     {
+        _gameStateService.NoteIncomingRaid(party);
         using var dialog = new RaidEventDialog(_stronghold, party, _gameStateService);
         dialog.ShowDialog(this);
         _gameStateService.RecordRaid(dialog.Battle);
@@ -2791,6 +2977,41 @@ public partial class MainDashboard : Form
         if (picker.ShowDialog(this) != DialogResult.OK || picker.Party == null)
             return;
         ShowRaid(picker.Party);
+    }
+
+    private void ShowStandingAdjustments()
+    {
+        if (!_gameStateService.DMMode || _stronghold == null) return;
+        using var dialog = new StandingAdjustmentsDialog(_gameStateService);
+        dialog.ShowDialog(this);
+    }
+
+    private void ShowDmMorale()
+    {
+        if (!_gameStateService.DMMode || _stronghold == null) return;
+        using var dialog = new DmMoraleDialog(_gameStateService);
+        dialog.ShowDialog(this);
+    }
+
+    private void ShowMarketEvents()
+    {
+        if (!_gameStateService.DMMode || _stronghold == null) return;
+        using var dialog = new DmMarketEventsDialog(_gameStateService);
+        dialog.ShowDialog(this);
+    }
+
+    private void ShowEventDataEditor()
+    {
+        if (!_gameStateService.DMMode) return;
+        using var editor = new EventDataEditor(_stronghold);
+        editor.ShowDialog(this);
+    }
+
+    private void ShowStrongholdEvents()
+    {
+        if (!_gameStateService.DMMode || _stronghold == null) return;
+        using var dialog = new StrongholdEventsDialog(_gameStateService);
+        dialog.ShowDialog(this);
     }
 
     private void CustomJournalEntryItem_Click(object? sender, EventArgs e)
@@ -3134,6 +3355,23 @@ public partial class MainDashboard : Form
             if (listView != null)
             {
                 listView.Items.Clear();
+                _stronghold.ActiveEvents ??= new System.Collections.Generic.List<ActiveStrongholdEvent>();
+                foreach (var ev in _stronghold.ActiveEvents)
+                {
+                    var active = new ListViewItem(ev.UntilRemoved ? "Until removed" : $"{ev.WeeksRemaining}w left");
+                    active.SubItems.Add(ev.Name);
+                    active.ToolTipText = string.IsNullOrWhiteSpace(ev.Description) ? ev.Name : ev.Description;
+                    active.ForeColor = ev.Kind switch
+                    {
+                        EventTemplateKind.Disaster => Color.Firebrick,
+                        EventTemplateKind.Criminal => Color.DarkRed,
+                        EventTemplateKind.Weather => Color.SteelBlue,
+                        EventTemplateKind.Morale => Color.DarkOrange,
+                        EventTemplateKind.Arrival => Color.DarkGreen,
+                        _ => Color.DimGray
+                    };
+                    listView.Items.Add(active);
+                }
                 foreach (var entry in GetJournalNewestFirst().Take(20))
                 {
                     ListViewItem item = new ListViewItem(entry.Date);
@@ -3171,7 +3409,7 @@ public partial class MainDashboard : Form
         foreach (var ev in _stronghold.TradeMarketEvents.Where(e => e.WeeksRemaining > 0))
         {
             var item = new ListViewItem(ev.Summary);
-            item.SubItems.Add($"{ev.WeeksRemaining}w");
+            item.SubItems.Add(ev.DurationText);
             item.ForeColor = Color.DarkGoldenrod;
             item.ToolTipText = string.IsNullOrWhiteSpace(ev.Notes) ? ev.Summary : ev.Notes;
             listView.Items.Add(item);
@@ -3502,7 +3740,7 @@ public partial class MainDashboard : Form
                 continue;
             if (!string.IsNullOrEmpty(search)
                 && (entry.Title?.IndexOf(search, StringComparison.OrdinalIgnoreCase) ?? -1) < 0
-                && (entry.Description?.IndexOf(search, StringComparison.OrdinalIgnoreCase) ?? -1) < 0)
+                && (JournalDisplay.VisibleText(entry.Description, _gameStateService.DMMode).IndexOf(search, StringComparison.OrdinalIgnoreCase)) < 0)
                 continue;
 
             var item = new ListViewItem(entry.Week.ToString());
@@ -3554,6 +3792,12 @@ public partial class MainDashboard : Form
         weekCombo.EndUpdate();
     }
 
+    private void JournalEntry_DoubleClick(object sender, EventArgs e)
+    {
+        if (sender is not ListView listView || listView.SelectedItems.Count == 0) return;
+        OpenPendingFromJournal(listView.SelectedItems[0].Tag as string);
+    }
+
     private void JournalListView_SelectedIndexChanged(object sender, EventArgs e)
     {
         if (sender is not ListView listView || listView.SelectedItems.Count == 0)
@@ -3580,7 +3824,7 @@ public partial class MainDashboard : Form
             $"{entry.Date}\r\n" +
             $"{JournalDisplay.KindLabel(entry.Type)}\r\n\r\n" +
             $"{entry.Title}\r\n\r\n" +
-            $"{entry.Description}";
+            JournalDisplay.VisibleText(entry.Description, _gameStateService.DMMode);
     }
 
     public void ShowJournalEntry(string entryId)
@@ -3771,10 +4015,13 @@ public partial class MainDashboard : Form
         {
             journalList.BeginUpdate();
             journalList.Items.Clear();
-            foreach (var entryId in selectedReport.TurnJournalEntryIds ?? new List<string>())
+            var linked = new HashSet<string>(selectedReport.TurnJournalEntryIds ?? new List<string>());
+            var seen = new HashSet<string>();
+            foreach (var entry in _stronghold.Journal ?? new List<JournalEntry>())
             {
-                var entry = _stronghold.Journal.Find(j => j.Id == entryId);
-                if (entry == null) continue;
+                if (entry == null || string.IsNullOrEmpty(entry.Id) || !seen.Add(entry.Id)) continue;
+                bool datedHere = entry.Week == selectedReport.Week && entry.Year == selectedReport.Year;
+                if (!datedHere && !linked.Contains(entry.Id)) continue;
                 var item = new ListViewItem(JournalDisplay.KindLabel(entry.Type));
                 item.SubItems.Add(entry.Title);
                 item.Tag = entry.Id;
@@ -3922,7 +4169,7 @@ public partial class MainDashboard : Form
             return;
         }
 
-        detail.Text = $"{entry.Date}\r\n{JournalDisplay.KindLabel(entry.Type)}\r\n\r\n{entry.Title}\r\n\r\n{entry.Description}";
+        detail.Text = $"{entry.Date}\r\n{JournalDisplay.KindLabel(entry.Type)}\r\n\r\n{entry.Title}\r\n\r\n{JournalDisplay.VisibleText(entry.Description, _gameStateService.DMMode)}";
         if (openButton != null)
         {
             openButton.Enabled = true;
@@ -3984,7 +4231,9 @@ public partial class MainDashboard : Form
             var item = new ListViewItem(route.Name);
             item.SubItems.Add(route.SettlementType.ToString());
             item.SubItems.Add($"{route.DistanceWeeks}w");
-            item.SubItems.Add(route.Status.ToString());
+            item.SubItems.Add(route.Status == TradeRouteStatus.Open && route.HoldMarket
+                ? "Open · held"
+                : route.Status.ToString());
             item.SubItems.Add(TradeService.FormatDemand(route, _stronghold));
             item.SubItems.Add(caravan);
             bool canSend = TradeService.CanSendCaravan(route, _stronghold);
@@ -4007,7 +4256,7 @@ public partial class MainDashboard : Form
             foreach (var ev in _stronghold.TradeMarketEvents)
             {
                 var item = new ListViewItem(ev.Summary);
-                item.SubItems.Add($"{ev.WeeksRemaining}w");
+                item.SubItems.Add(ev.DurationText);
                 item.ToolTipText = string.IsNullOrWhiteSpace(ev.Notes) ? ev.Summary : ev.Notes;
                 eventsList.Items.Add(item);
             }
@@ -4477,7 +4726,33 @@ public partial class MainDashboard : Form
             editTradeRouteButton.Visible = _gameStateService.DMMode;
         }
 
+        var standingButton = FindControl<Button>(_tabControl.TabPages[3], "StandingAdjustmentsButton");
+        if (standingButton != null)
+            standingButton.Visible = _gameStateService.DMMode;
+
+        var manageEventsButton = FindControl<Button>(_tabControl.TabPages[4], "ManageMarketEventsButton");
+        if (manageEventsButton != null)
+            manageEventsButton.Visible = _gameStateService.DMMode;
+        var eventsLayout = FindControl<TableLayoutPanel>(_tabControl.TabPages[4], "TradeEventsLayout");
+        if (eventsLayout != null && eventsLayout.RowStyles.Count >= 2)
+            eventsLayout.RowStyles[1].Height = _gameStateService.DMMode ? 40F : 0F;
+
+        var moraleButton = FindControl<Button>(_tabControl.TabPages[0], "AdjustMoraleButton");
+        if (moraleButton != null)
+            moraleButton.Visible = _gameStateService.DMMode;
+        var manageStack = FindControl<TableLayoutPanel>(_tabControl.TabPages[0], "StrongholdManageStack");
+        if (manageStack != null && manageStack.RowStyles.Count >= 3)
+            manageStack.RowStyles[2].Height = _gameStateService.DMMode ? 36F : 0F;
+
         UpdateDMToolMenuVisibility();
+        if (!string.IsNullOrEmpty(_selectedJournalEntryId))
+            ShowJournalDetail(_selectedJournalEntryId);
+        if (_tabControl != null && _tabControl.TabPages.Count > TabIndexWeeklyReport)
+        {
+            var turnJournal = FindControl<ListView>(_tabControl.TabPages[TabIndexWeeklyReport], "WeeklyReportJournalList");
+            if (turnJournal != null && turnJournal.SelectedItems.Count > 0)
+                WeeklyReportJournalList_SelectedIndexChanged(turnJournal, EventArgs.Empty);
+        }
     }
 
     private void UpdateDMToolMenuVisibility()
@@ -4509,6 +4784,8 @@ public partial class MainDashboard : Form
         }
 
         // Skills feed production and defense; skills and traits both feed upkeep.
+        // A health change can leave a project with nobody who can work it.
+        _gameStateService.StopProjectsWithNoWorkers();
         _gameStateService.OnGameStateChanged();
         RefreshNPCsTab();
         ShowNPCInTab(npcId);
@@ -4717,7 +4994,9 @@ public partial class MainDashboard : Form
                     
                     // Show building level if it's a building
                     string typeText = source.SourceType.ToString();
-                    if (source.SourceType == ResourceSourceType.Building)
+                    if (source.SourceType == ResourceSourceType.Standing)
+                        typeText = "Income";
+                    else if (source.SourceType == ResourceSourceType.Building)
                     {
                         var building = _stronghold.Buildings.Find(b => b.Id == source.SourceId);
                         if (building != null)
@@ -4756,7 +5035,9 @@ public partial class MainDashboard : Form
                     
                     // Show building level if it's a building
                     string typeText = source.SourceType.ToString();
-                    if (source.SourceType == ResourceSourceType.Building)
+                    if (source.SourceType == ResourceSourceType.Standing)
+                        typeText = "Upkeep";
+                    else if (source.SourceType == ResourceSourceType.Building)
                     {
                         var building = _stronghold.Buildings.Find(b => b.Id == source.SourceId);
                         if (building != null)
@@ -4787,6 +5068,12 @@ public partial class MainDashboard : Form
         var source = (ResourceSource)listView.SelectedItems[0].Tag;
         if (source == null) return;
 
+        if (source.SourceType == ResourceSourceType.Standing && _gameStateService.DMMode)
+        {
+            ShowStandingAdjustments();
+            return;
+        }
+
         // Navigate to building if it's a building source
         if (source.SourceType == ResourceSourceType.Building)
         {
@@ -4801,6 +5088,12 @@ public partial class MainDashboard : Form
 
         var source = (ResourceSource)listView.SelectedItems[0].Tag;
         if (source == null) return;
+
+        if (source.SourceType == ResourceSourceType.Standing && _gameStateService.DMMode)
+        {
+            ShowStandingAdjustments();
+            return;
+        }
 
         // Navigate to building if it's a building source
         if (source.SourceType == ResourceSourceType.Building)
@@ -5421,7 +5714,9 @@ public partial class MainDashboard : Form
                             var projectHeader = new ListViewItem(building.CurrentProject.Name);
                             projectHeader.SubItems.Add("Project");
                             projectHeader.SubItems.Add(""); // Empty level column
-                            projectHeader.SubItems.Add($"{building.CurrentProject.TimeRemaining} weeks left"); // Info column with full text
+                            projectHeader.SubItems.Add(building.CurrentProject.Repeat
+                                ? $"{building.CurrentProject.TimeRemaining} weeks left · repeating"
+                                : $"{building.CurrentProject.TimeRemaining} weeks left");
                             projectHeader.BackColor = Color.LightGray;
                             projectHeader.Font = new Font(workersListView.Font, FontStyle.Bold);
                             workersListView.Items.Add(projectHeader);
@@ -5597,13 +5892,17 @@ public partial class MainDashboard : Form
                 {
                     // Building has an active project
                     if (projectsSummaryLabel != null)
-                        projectsSummaryLabel.Text = $"Active Project: {building.CurrentProject.Name}";
+                        projectsSummaryLabel.Text = building.CurrentProject.Repeat
+                            ? $"Active Project: {building.CurrentProject.Name} · repeating"
+                            : $"Active Project: {building.CurrentProject.Name}";
                     
                     if (projectNameLabel != null)
                         projectNameLabel.Text = building.CurrentProject.Name;
                     
                     if (projectTimeLabel != null)
-                        projectTimeLabel.Text = $"Time Remaining: {building.CurrentProject.TimeRemaining} weeks";
+                        projectTimeLabel.Text = building.CurrentProject.Repeat
+                            ? $"Time Remaining: {building.CurrentProject.TimeRemaining} weeks · repeats until stopped"
+                            : $"Time Remaining: {building.CurrentProject.TimeRemaining} weeks";
 
                     if (projectBonusLabel != null)
                     {
@@ -5652,6 +5951,11 @@ public partial class MainDashboard : Form
                         {
                             cancelProjectButton.Visible = true;
                             cancelProjectButton.Text = "Cancel";
+                        }
+                        else if (building.CurrentProject.CanStopRepeat)
+                        {
+                            cancelProjectButton.Visible = true;
+                            cancelProjectButton.Text = "Stop";
                         }
                         else
                         {
@@ -6236,6 +6540,21 @@ public partial class MainDashboard : Form
             return;
         }
 
+        if (building.CurrentProject.CanStopRepeat)
+        {
+            var stop = MessageBox.Show(
+                $"Stop '{building.CurrentProject.Name}'?\n\n" +
+                "This run ends now and it will not start again. Resources already spent are not returned.",
+                "Stop repeating project",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+            if (stop != DialogResult.Yes) return;
+            _gameStateService.CancelBuildingProject(building.Id);
+            _gameStateService.OnGameStateChanged();
+            ReselectBuilding();
+            return;
+        }
+
         if (!building.CurrentProject.CanCancelSameTurn)
         {
             MessageBox.Show(
@@ -6258,19 +6577,20 @@ public partial class MainDashboard : Form
         {
             _gameStateService.CancelBuildingProject(building.Id);
             _gameStateService.OnGameStateChanged();
-            
-            // Re-select the same building to refresh the details
-            var buildingsListView = FindControl<ListView>(_tabControl.TabPages[1], "BuildingsListView");
-            if (buildingsListView != null)
+            ReselectBuilding();
+        }
+    }
+
+    private void ReselectBuilding()
+    {
+        var buildingsListView = FindControl<ListView>(_tabControl.TabPages[1], "BuildingsListView");
+        if (buildingsListView == null) return;
+        foreach (ListViewItem item in buildingsListView.Items)
+        {
+            if ((string)item.Tag == _selectedBuildingId)
             {
-                foreach (ListViewItem item in buildingsListView.Items)
-                {
-                    if ((string)item.Tag == _selectedBuildingId)
-                    {
-                        item.Selected = true;
-                        break;
-                    }
-                }
+                item.Selected = true;
+                break;
             }
         }
     }
@@ -6710,11 +7030,12 @@ public partial class MainDashboard : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 2,
+            RowCount = 3,
             Padding = new Padding(0)
         };
         stack.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
         stack.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+        stack.RowStyles.Add(new RowStyle(SizeType.Absolute, _gameStateService.DMMode ? 36F : 0F));
 
         var rationingButton = new Button
         {
@@ -6734,8 +7055,19 @@ public partial class MainDashboard : Form
         };
         payrollButton.Click += PayrollButton_Click;
 
+        stack.Tag = "StrongholdManageStack";
         stack.Controls.Add(rationingButton, 0, 0);
         stack.Controls.Add(payrollButton, 0, 1);
+        var moraleButton = new Button
+        {
+            Text = "Adjust morale",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 4, 0, 0),
+            Tag = "AdjustMoraleButton",
+            Visible = _gameStateService.DMMode
+        };
+        moraleButton.Click += (_, _) => ShowDmMorale();
+        stack.Controls.Add(moraleButton, 0, 2);
         host.Controls.Add(stack);
 
         UpdateRationingButtonState(rationingButton);

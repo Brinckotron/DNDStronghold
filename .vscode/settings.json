@@ -1,0 +1,14 @@
+{
+  "terminal.integrated.cwd": "C:\\Users\\Francois\\Documents\\D&D\\DNDStronghold\\DNDStronghold-WinForms\\DNDStrongholdApp",
+  "terminal.integrated.defaultProfile.windows": "PowerShell",
+  "terminal.integrated.profiles.windows": {
+    "PowerShell": {
+      "source": "PowerShell",
+      "args": [
+        "-NoExit",
+        "-Command",
+        "Set-Location -LiteralPath 'C:\\Users\\Francois\\Documents\\D&D\\DNDStronghold\\DNDStronghold-WinForms\\DNDStrongholdApp'"
+      ]
+    }
+  }
+}

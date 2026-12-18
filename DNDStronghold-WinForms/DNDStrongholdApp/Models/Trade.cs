@@ -71,6 +71,11 @@ namespace DNDStrongholdApp.Models
         public List<ResourceType> CurrentDemand { get; set; } = new List<ResourceType>();
         public List<ResourceType> Specialty { get; set; } = new List<ResourceType>();
         public TradeRouteStatus Status { get; set; } = TradeRouteStatus.Open;
+        /// <summary>
+        /// When true, weekly drift does not move this route's prices or demand.
+        /// Distance is never drifted. Market events still apply on top of the held prices.
+        /// </summary>
+        public bool HoldMarket { get; set; }
         public string? ActiveMissionProjectId { get; set; }
         public int EstablishedWeek { get; set; }
         public int EstablishedYear { get; set; }
@@ -107,7 +112,11 @@ namespace DNDStrongholdApp.Models
         public ResourceType ResourceType { get; set; }
         public TradeMarketEventKind Kind { get; set; }
         public int WeeksRemaining { get; set; } = 3;
+        /// <summary>When true, the week counter does not run. The event lasts until the DM ends it.</summary>
+        public bool UntilRemoved { get; set; }
         public string Notes { get; set; } = string.Empty;
+
+        public string DurationText => UntilRemoved ? "until removed" : $"{Math.Max(0, WeeksRemaining)}w";
 
         public string DefaultSummary => Kind switch
         {

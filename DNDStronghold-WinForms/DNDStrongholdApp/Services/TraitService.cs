@@ -173,6 +173,36 @@ namespace DNDStrongholdApp.Services
             return Math.Clamp(recoveryThreshold + window, 0, 100);
         }
 
+        // Each week of sickness. Rolled before the recovery check. A low roll dies.
+        private const int SicknessDeathPercent = 2;
+        private const int HardySicknessDeathPercent = 1;
+        private const int FrailSicknessDeathPercent = 4;
+
+        public static int SicknessDeathChance(NPC npc)
+        {
+            if (npc != null && npc.HasTrait(NPCTraitType.Hardy)) return HardySicknessDeathPercent;
+            if (npc != null && npc.HasTrait(NPCTraitType.Frail)) return FrailSicknessDeathPercent;
+            return SicknessDeathPercent;
+        }
+
+        // A percent chance of falling ill, such as the sick band on a hurt-people roll.
+        // Hardy narrows it by 10 points. Frail widens it by 10.
+        public static int SicknessChance(NPC npc, int percent)
+        {
+            if (percent <= 0 || npc == null) return Math.Clamp(percent, 0, 100);
+            if (npc.HasTrait(NPCTraitType.Hardy)) percent -= 10;
+            if (npc.HasTrait(NPCTraitType.Frail)) percent += 10;
+            return Math.Clamp(percent, 0, 100);
+        }
+
+        // An effect that would certainly sicken this person. Hardy shakes it off 20% of the time.
+        public static bool ContractsCertainSickness(NPC npc)
+        {
+            if (npc != null && npc.HasTrait(NPCTraitType.Hardy))
+                return Random.Shared.Next(100) < 80;
+            return true;
+        }
+
         // Strong / Weak, for production that comes from a physical skill.
         public static decimal PhysicalOutputMultiplier(NPC npc, string skillName)
         {

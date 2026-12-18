@@ -252,7 +252,8 @@
             "Perception",
             "Survival"
           ],
-          "successYield": []
+          "successYield": [],
+          "canRepeat": true
         },
         {
           "projectName": "Reconnaissance",
@@ -1272,7 +1273,8 @@
             "Trade",
             "Connections"
           ],
-          "successYield": []
+          "successYield": [],
+          "canRepeat": true
         }
       ],
       "primarySkill": "Trade",

@@ -507,6 +507,7 @@ namespace DNDStrongholdApp.Models
         public int NpcCombat { get; set; }
         public int TotalDefense { get; set; }
         public int Perception { get; set; }
+        public int EventPerception { get; set; }
         public int FighterCount { get; set; }
         public int LookoutCount { get; set; }
         public int RoundOneDefense { get; set; }
