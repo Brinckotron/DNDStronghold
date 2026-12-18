@@ -317,7 +317,7 @@ namespace DNDStrongholdApp.Services
 
         public static void ApplyDetection(RaidingParty party, DefenseSnapshot snapshot)
         {
-            // Placeholder until the detection roll is designed: watchtowers win ties.
+            // Stealth above Perception is a surprise. Watchtowers win ties.
             party.Surprise = party.Stats.Stealth > snapshot.Perception;
         }
 
