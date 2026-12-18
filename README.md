@@ -47,7 +47,7 @@ This repository contains the following design and planning documents:
 - **Language**: C# with nullable reference types and implicit usings enabled
 - **UI Framework**: Windows Forms
 - **Target Framework**: `net8.0-windows` (Windows only)
-- **State Management**: Singleton `GameStateService` with a command/invoker pattern for undoable actions
+- **State Management**: Singleton `GameStateService` with command objects for some state changes (there is no undo)
 - **Serialization**: `System.Text.Json` (no external NuGet dependencies)
 - **Storage**: Saves are written to user-chosen `.stronghold` files via the File menu
 

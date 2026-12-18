@@ -14,7 +14,6 @@ namespace DNDStrongholdApp.Commands
     public interface ICommand
     {
         void Execute();
-        void Undo();
         bool CanExecute();
     }
 
@@ -72,7 +71,6 @@ namespace DNDStrongholdApp.Commands
         private readonly GameStateService _gameStateService;
         private readonly string _buildingId;
         private readonly List<string> _workerIds;
-        private List<string> _previousWorkerIds;
 
         public AssignWorkersCommand(GameStateService gameStateService, string buildingId, List<string> workerIds)
         {
@@ -86,16 +84,7 @@ namespace DNDStrongholdApp.Commands
             var building = _gameStateService.GetCurrentStronghold().Buildings.Find(b => b.Id == _buildingId);
             if (building != null)
             {
-                _previousWorkerIds = new List<string>(building.AssignedWorkers);
                 _gameStateService.ExecuteAssignWorkersToBuilding(_buildingId, _workerIds);
-            }
-        }
-
-        public void Undo()
-        {
-            if (_previousWorkerIds != null)
-            {
-                _gameStateService.ExecuteAssignWorkersToBuilding(_buildingId, _previousWorkerIds);
             }
         }
 
@@ -112,7 +101,6 @@ namespace DNDStrongholdApp.Commands
         private readonly GameStateService _gameStateService;
         private readonly string _buildingId;
         private readonly List<string> _crewIds;
-        private List<string> _previousCrewIds;
 
         public AssignConstructionCrewCommand(GameStateService gameStateService, string buildingId, List<string> crewIds)
         {
@@ -126,16 +114,7 @@ namespace DNDStrongholdApp.Commands
             var building = _gameStateService.GetCurrentStronghold().Buildings.Find(b => b.Id == _buildingId);
             if (building != null)
             {
-                _previousCrewIds = new List<string>(building.DedicatedConstructionCrew);
                 _gameStateService.ExecuteAssignConstructionCrewToBuilding(_buildingId, _crewIds);
-            }
-        }
-
-        public void Undo()
-        {
-            if (_previousCrewIds != null)
-            {
-                _gameStateService.ExecuteAssignConstructionCrewToBuilding(_buildingId, _previousCrewIds);
             }
         }
 
@@ -151,7 +130,6 @@ namespace DNDStrongholdApp.Commands
         private readonly GameStateService _gameStateService;
         private readonly ResourceType _resourceType;
         private readonly int _amount;
-        private int _previousAmount;
 
         public ModifyResourceCommand(GameStateService gameStateService, ResourceType resourceType, int amount)
         {
@@ -166,24 +144,7 @@ namespace DNDStrongholdApp.Commands
             var resource = stronghold.Resources.Find(r => r.Type == _resourceType);
             if (resource != null)
             {
-                _previousAmount = resource.Amount;
                 resource.Amount += _amount;
-                
-                // Update treasury if it's gold
-                if (_resourceType == ResourceType.Gold)
-                {
-                    stronghold.Treasury = resource.Amount;
-                }
-            }
-        }
-
-        public void Undo()
-        {
-            var stronghold = _gameStateService.GetCurrentStronghold();
-            var resource = stronghold.Resources.Find(r => r.Type == _resourceType);
-            if (resource != null)
-            {
-                resource.Amount = _previousAmount;
                 
                 // Update treasury if it's gold
                 if (_resourceType == ResourceType.Gold)
@@ -233,7 +194,6 @@ namespace DNDStrongholdApp.Commands
     {
         private readonly GameStateService _gameStateService;
         private readonly List<ResourceCost> _costs;
-        private readonly Dictionary<ResourceType, int> _previousAmounts = new();
 
         public DeductResourceCostsCommand(GameStateService gameStateService, List<ResourceCost> costs)
         {
@@ -249,30 +209,10 @@ namespace DNDStrongholdApp.Commands
                 var resource = stronghold.Resources.Find(r => r.Type == cost.ResourceType);
                 if (resource != null)
                 {
-                    _previousAmounts[cost.ResourceType] = resource.Amount;
                     resource.Amount -= cost.Amount;
                     
                     // Update treasury if it's gold
                     if (cost.ResourceType == ResourceType.Gold)
-                    {
-                        stronghold.Treasury = resource.Amount;
-                    }
-                }
-            }
-        }
-
-        public void Undo()
-        {
-            var stronghold = _gameStateService.GetCurrentStronghold();
-            foreach (var previousAmount in _previousAmounts)
-            {
-                var resource = stronghold.Resources.Find(r => r.Type == previousAmount.Key);
-                if (resource != null)
-                {
-                    resource.Amount = previousAmount.Value;
-                    
-                    // Update treasury if it's gold
-                    if (previousAmount.Key == ResourceType.Gold)
                     {
                         stronghold.Treasury = resource.Amount;
                     }
@@ -292,7 +232,6 @@ namespace DNDStrongholdApp.Commands
         private readonly GameStateService _gameStateService;
         private readonly Building _building;
         private readonly bool _ignoreCosts;
-        private string _buildingId;
 
         public AddBuildingCommand(GameStateService gameStateService, Building building, bool ignoreCosts = false)
         {
@@ -303,36 +242,7 @@ namespace DNDStrongholdApp.Commands
 
         public void Execute()
         {
-            _buildingId = _building.Id;
             _gameStateService.ExecuteAddBuildingAndDeductCosts(_building, _ignoreCosts);
-        }
-
-        public void Undo()
-        {
-            if (!string.IsNullOrEmpty(_buildingId))
-            {
-                var stronghold = _gameStateService.GetCurrentStronghold();
-                var building = stronghold.Buildings.Find(b => b.Id == _buildingId);
-                if (building != null)
-                {
-                    stronghold.Buildings.Remove(building);
-                    if (!_ignoreCosts)
-                    {
-                        foreach (var cost in building.ConstructionCost)
-                        {
-                            var resource = stronghold.Resources.Find(r => r.Type == cost.ResourceType);
-                            if (resource != null)
-                            {
-                                resource.Amount += cost.Amount;
-                                if (cost.ResourceType == ResourceType.Gold)
-                                {
-                                    stronghold.Treasury = resource.Amount;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
         }
 
         public bool CanExecute()
@@ -352,7 +262,6 @@ namespace DNDStrongholdApp.Commands
     {
         private readonly GameStateService _gameStateService;
         private readonly NPC _npc;
-        private string _npcId;
 
         public AddNPCCommand(GameStateService gameStateService, NPC npc)
         {
@@ -362,21 +271,7 @@ namespace DNDStrongholdApp.Commands
 
         public void Execute()
         {
-            _npcId = _npc.Id;
             _gameStateService.ExecuteAddNPC(_npc);
-        }
-
-        public void Undo()
-        {
-            if (!string.IsNullOrEmpty(_npcId))
-            {
-                var stronghold = _gameStateService.GetCurrentStronghold();
-                var npc = stronghold.NPCs.Find(n => n.Id == _npcId);
-                if (npc != null)
-                {
-                    stronghold.NPCs.Remove(npc);
-                }
-            }
         }
 
         public bool CanExecute() => true;
@@ -410,11 +305,6 @@ namespace DNDStrongholdApp.Commands
             _listView.EndUpdate();
         }
 
-        public void Undo()
-        {
-            _listView.Items.Clear();
-        }
-
         public bool CanExecute() => _listView != null && _items != null && _itemConverter != null;
     }
 
@@ -438,11 +328,6 @@ namespace DNDStrongholdApp.Commands
         {
             _listView.ListViewItemSorter = _comparer;
             _listView.Sort();
-        }
-
-        public void Undo()
-        {
-            _listView.ListViewItemSorter = null;
         }
 
         public bool CanExecute() => _listView != null && _comparer != null;
@@ -610,11 +495,6 @@ namespace DNDStrongholdApp.Commands
             _gameStateService.ExecuteSaveGame(_filePath);
         }
 
-        public void Undo()
-        {
-            // Cannot undo save operation
-        }
-
         public bool CanExecute() => !string.IsNullOrEmpty(_filePath);
     }
 
@@ -635,11 +515,6 @@ namespace DNDStrongholdApp.Commands
             _gameStateService.ExecuteLoadGame(_filePath);
         }
 
-        public void Undo()
-        {
-            // Cannot undo load operation
-        }
-
         public bool CanExecute() => File.Exists(_filePath);
     }
 
@@ -658,27 +533,17 @@ namespace DNDStrongholdApp.Commands
             _gameStateService.ExecuteAdvanceWeek();
         }
 
-        public void Undo()
-        {
-            // Cannot undo week advancement
-        }
-
         public bool CanExecute() => true;
     }
 
     // Command invoker
     public class CommandInvoker
     {
-        private readonly Stack<ICommand> _commandHistory = new();
-        private readonly Stack<ICommand> _undoHistory = new();
-
         public void ExecuteCommand(ICommand command)
         {
             if (command.CanExecute())
             {
                 command.Execute();
-                _commandHistory.Push(command);
-                _undoHistory.Clear(); // Clear redo history when new command is executed
             }
         }
 
@@ -690,31 +555,5 @@ namespace DNDStrongholdApp.Commands
             }
             return default(TResult);
         }
-
-        public void Undo()
-        {
-            if (_commandHistory.Count > 0)
-            {
-                var command = _commandHistory.Pop();
-                command.Undo();
-                _undoHistory.Push(command);
-            }
-        }
-
-        public void Redo()
-        {
-            if (_undoHistory.Count > 0)
-            {
-                var command = _undoHistory.Pop();
-                if (command.CanExecute())
-                {
-                    command.Execute();
-                    _commandHistory.Push(command);
-                }
-            }
-        }
-
-        public bool CanUndo => _commandHistory.Count > 0;
-        public bool CanRedo => _undoHistory.Count > 0;
     }
 } 

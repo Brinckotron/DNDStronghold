@@ -136,7 +136,7 @@ namespace DNDStrongholdApp.Services
             return _currentStronghold;
         }
 
-        // Get command invoker for undo/redo operations
+        // Get command invoker
         public CommandInvoker GetCommandInvoker()
         {
             return _commandInvoker;
