@@ -87,11 +87,9 @@ namespace DNDStrongholdApp.Forms
             };
 
             // Get building info from BuildingData.json
-            string jsonPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "BuildingData.json");
-            if (System.IO.File.Exists(jsonPath))
+            var buildingData = BuildingTypeService.GetInstance().GetBuildingData();
+            if (buildingData.buildings.Count > 0)
             {
-                string json = System.IO.File.ReadAllText(jsonPath);
-                var buildingData = System.Text.Json.JsonSerializer.Deserialize<BuildingData>(json);
                 var buildingInfo = buildingData.buildings.Find(b => b.type == _building.TypeName);
                 
                 if (buildingInfo != null && _building.Level < buildingInfo.maxLevel)
@@ -297,11 +295,9 @@ namespace DNDStrongholdApp.Forms
             }
 
             // Also check if building is at max level
-            string jsonPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "BuildingData.json");
-            if (System.IO.File.Exists(jsonPath))
+            var buildingData = BuildingTypeService.GetInstance().GetBuildingData();
+            if (buildingData.buildings.Count > 0)
             {
-                string json = System.IO.File.ReadAllText(jsonPath);
-                var buildingData = System.Text.Json.JsonSerializer.Deserialize<BuildingData>(json);
                 var buildingInfo = buildingData.buildings.Find(b => b.type == _building.TypeName);
                 if (buildingInfo != null && _building.Level >= buildingInfo.maxLevel)
                 {

@@ -31,7 +31,7 @@ namespace DNDStrongholdApp.Forms
             _project = project;
             _stronghold = stronghold;
             _gameState = gameState;
-            var data = new Commands.LoadBuildingDataCommand().Execute();
+            var data = BuildingTypeService.GetInstance().GetBuildingData();
             _buildingInfo = data.buildings.Find(b => b.type == building.TypeName);
             InitializeComponent();
         }

@@ -11,6 +11,7 @@ namespace DNDStrongholdApp.Services
     {
         private static BuildingTypeService _instance;
         private List<string> _availableBuildingTypes;
+        private BuildingData _buildingData = new BuildingData();
         private string _jsonPath;
 
         private BuildingTypeService()
@@ -30,44 +31,41 @@ namespace DNDStrongholdApp.Services
         private void InitializeBuildingTypes()
         {
             _availableBuildingTypes = new List<string>();
-            
-            // Try multiple possible locations for the JSON file
+
+            // The project's source Data folder comes first, so the app reads the same
+            // file the building data editor writes instead of the copy the build
+            // places next to the executable.
+            string projectRoot = Directory.GetParent(AppDomain.CurrentDomain.BaseDirectory)?.Parent?.Parent?.FullName;
             string[] possiblePaths = new[]
             {
+                projectRoot != null ? Path.Combine(projectRoot, "Data", "BuildingData.json") : null,
                 Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "BuildingData.json"),
                 Path.Combine(Directory.GetCurrentDirectory(), "Data", "BuildingData.json"),
                 Path.Combine(Directory.GetCurrentDirectory(), "..", "Data", "BuildingData.json"),
                 Path.Combine(Directory.GetCurrentDirectory(), "..", "..", "..", "Data", "BuildingData.json")
             };
 
-            _jsonPath = possiblePaths.FirstOrDefault(File.Exists);
+            _jsonPath = possiblePaths.FirstOrDefault(p => p != null && File.Exists(p));
 
-            if (!string.IsNullOrEmpty(_jsonPath) && File.Exists(_jsonPath))
+            if (!string.IsNullOrEmpty(_jsonPath))
             {
-                LoadBuildingTypesFromJson();
+                LoadBuildingDataFromJson();
             }
             else
             {
+                _buildingData = new BuildingData();
                 LoadBuildingTypesFromEnum();
             }
         }
 
-        private void LoadBuildingTypesFromJson()
+        private void LoadBuildingDataFromJson()
         {
             try
             {
                 string json = File.ReadAllText(_jsonPath);
-                var buildingData = JsonSerializer.Deserialize<BuildingData>(json);
-                if (buildingData?.buildings != null)
-                {
-                    _availableBuildingTypes = buildingData.buildings
-                        .Select(b => b.type)
-                        .Where(type => !string.IsNullOrEmpty(type))
-                        .Distinct()
-                        .OrderBy(type => type)
-                        .ToList();
-                }
-                
+                _buildingData = JsonSerializer.Deserialize<BuildingData>(json) ?? new BuildingData();
+                RebuildTypeList();
+
                 // If no building types found in JSON, fall back to enum
                 if (_availableBuildingTypes.Count == 0)
                 {
@@ -77,14 +75,56 @@ namespace DNDStrongholdApp.Services
             catch (Exception)
             {
                 // If there's an error reading/parsing the JSON, fall back to enum
+                _buildingData = new BuildingData();
                 LoadBuildingTypesFromEnum();
             }
+        }
+
+        private void RebuildTypeList()
+        {
+            _availableBuildingTypes = (_buildingData?.buildings ?? new List<BuildingInfo>())
+                .Select(b => b.type)
+                .Where(type => !string.IsNullOrEmpty(type))
+                .Distinct()
+                .OrderBy(type => type)
+                .ToList();
         }
 
         private void LoadBuildingTypesFromEnum()
         {
             // Fallback to enum values for backward compatibility
             _availableBuildingTypes = Enum.GetNames(typeof(BuildingType)).ToList();
+        }
+
+        /// <summary>
+        /// Gets the parsed building data. Loaded once and shared by the whole app.
+        /// </summary>
+        public BuildingData GetBuildingData()
+        {
+            return _buildingData;
+        }
+
+        /// <summary>
+        /// Saves building data and makes the changes visible to the whole app at once.
+        /// </summary>
+        public void SaveBuildingData(BuildingData data)
+        {
+            var options = new JsonSerializerOptions { WriteIndented = true };
+            string json = JsonSerializer.Serialize(data ?? new BuildingData(), options);
+
+            if (string.IsNullOrEmpty(_jsonPath))
+            {
+                _jsonPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "BuildingData.json");
+            }
+            File.WriteAllText(_jsonPath, json);
+
+            // Store a fresh copy so later edits to the passed object don't leak into the cache
+            _buildingData = JsonSerializer.Deserialize<BuildingData>(json) ?? new BuildingData();
+            RebuildTypeList();
+            if (_availableBuildingTypes.Count == 0)
+            {
+                LoadBuildingTypesFromEnum();
+            }
         }
 
         /// <summary>
@@ -100,29 +140,16 @@ namespace DNDStrongholdApp.Services
         /// </summary>
         public List<string> GetAvailableBuildingTypesExcludingCentral()
         {
-            try
+            if (_buildingData?.buildings != null)
             {
-                if (!string.IsNullOrEmpty(_jsonPath) && File.Exists(_jsonPath))
-                {
-                    string json = File.ReadAllText(_jsonPath);
-                    var buildingData = JsonSerializer.Deserialize<BuildingData>(json);
-                    if (buildingData?.buildings != null)
-                    {
-                        return buildingData.buildings
-                            .Where(b => !string.IsNullOrEmpty(b.type) && !b.isCentralBuilding)
-                            .Select(b => b.type)
-                            .Distinct()
-                            .OrderBy(type => type)
-                            .ToList();
-                    }
-                }
+                return _buildingData.buildings
+                    .Where(b => !string.IsNullOrEmpty(b.type) && !b.isCentralBuilding)
+                    .Select(b => b.type)
+                    .Distinct()
+                    .OrderBy(type => type)
+                    .ToList();
             }
-            catch (Exception)
-            {
-                // If there's an error, fall back to regular method
-            }
-            
-            // Fallback to regular method if JSON parsing fails
+
             return GetAvailableBuildingTypes();
         }
 
@@ -132,18 +159,8 @@ namespace DNDStrongholdApp.Services
         public BuildingInfo? FindInfo(string typeName)
         {
             if (string.IsNullOrWhiteSpace(typeName)) return null;
-            try
-            {
-                if (string.IsNullOrEmpty(_jsonPath) || !File.Exists(_jsonPath)) return null;
-                string json = File.ReadAllText(_jsonPath);
-                var buildingData = JsonSerializer.Deserialize<BuildingData>(json);
-                return buildingData?.buildings?.FirstOrDefault(b =>
-                    string.Equals(b.type, typeName, StringComparison.OrdinalIgnoreCase));
-            }
-            catch (Exception)
-            {
-                return null;
-            }
+            return _buildingData?.buildings?.FirstOrDefault(b =>
+                string.Equals(b.type, typeName, StringComparison.OrdinalIgnoreCase));
         }
 
         public bool IsCentralBuilding(string typeName)
@@ -191,7 +208,7 @@ namespace DNDStrongholdApp.Services
             if (string.IsNullOrWhiteSpace(typeName))
                 return false;
 
-            var typeToRemove = _availableBuildingTypes.FirstOrDefault(t => 
+            var typeToRemove = _availableBuildingTypes.FirstOrDefault(t =>
                 string.Equals(t, typeName, StringComparison.OrdinalIgnoreCase));
 
             if (typeToRemove != null)

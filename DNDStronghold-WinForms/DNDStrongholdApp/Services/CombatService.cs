@@ -623,25 +623,7 @@ namespace DNDStrongholdApp.Services
 
         private static BuildingData? LoadBuildingData()
         {
-            string[] possiblePaths =
-            {
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "BuildingData.json"),
-                Path.Combine(Directory.GetCurrentDirectory(), "Data", "BuildingData.json"),
-                Path.Combine(Directory.GetCurrentDirectory(), "..", "Data", "BuildingData.json"),
-                Path.Combine(Directory.GetCurrentDirectory(), "..", "..", "..", "Data", "BuildingData.json")
-            };
-
-            string? jsonPath = possiblePaths.FirstOrDefault(File.Exists);
-            if (string.IsNullOrEmpty(jsonPath)) return null;
-
-            try
-            {
-                return JsonSerializer.Deserialize<BuildingData>(File.ReadAllText(jsonPath));
-            }
-            catch
-            {
-                return null;
-            }
+            return BuildingTypeService.GetInstance().GetBuildingData();
         }
     }
 }

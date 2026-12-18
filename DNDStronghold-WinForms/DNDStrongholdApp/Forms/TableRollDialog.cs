@@ -415,7 +415,7 @@ namespace DNDStrongholdApp.Forms
                 var box = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown, Width = 220 };
                 try
                 {
-                    var data = new LoadBuildingDataCommand().Execute();
+                    var data = BuildingTypeService.GetInstance().GetBuildingData();
                     var names = (data.buildings ?? new List<BuildingInfo>())
                         .SelectMany(building => building.availableProjects ?? new List<AvailableProjectInfo>())
                         .Select(project => project.projectName)

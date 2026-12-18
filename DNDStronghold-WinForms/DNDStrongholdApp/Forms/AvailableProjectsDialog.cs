@@ -57,7 +57,7 @@ namespace DNDStrongholdApp.Forms
             _preselectProjectName = preselectProjectName;
             _preselectRouteId = preselectRouteId;
             _checkFirstWorker = checkFirstWorker;
-            var data = new Commands.LoadBuildingDataCommand().Execute();
+            var data = BuildingTypeService.GetInstance().GetBuildingData();
             _buildingInfo = building != null ? data.buildings.Find(b => b.type == building.TypeName) : null;
 
             InitializeComponent();

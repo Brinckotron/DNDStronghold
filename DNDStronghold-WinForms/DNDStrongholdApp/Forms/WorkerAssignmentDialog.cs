@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using DNDStrongholdApp.Models;
 using DNDStrongholdApp.Commands;
+using DNDStrongholdApp.Services;
 using System.IO;
 using System.Text.Json;
 using System.Linq;
@@ -24,9 +25,8 @@ namespace DNDStrongholdApp
         {
             _building = building;
             
-            // Load building info for skill relevance using command
-            var loadDataCommand = new LoadBuildingDataCommand();
-            var buildingData = loadDataCommand.Execute();
+            // Load building info for skill relevance
+            var buildingData = BuildingTypeService.GetInstance().GetBuildingData();
             _buildingInfo = buildingData.buildings.Find(b => b.type == building.TypeName);
             
             // Filter NPCs using command

@@ -13,7 +13,6 @@ namespace DNDStrongholdApp.Forms
     public partial class BuildingDataEditor : Form
     {
         private BuildingData buildingData;
-        private string jsonPath;
         private BuildingInfo currentBuilding;
 
         // Add class-level fields for controls
@@ -37,18 +36,6 @@ namespace DNDStrongholdApp.Forms
         public BuildingDataEditor()
         {
             InitializeComponent();
-            // Always use the source Data directory relative to the project
-            // From bin/Debug/net8.0-windows back to project root is 3 levels up
-            string projectRoot = Directory.GetParent(AppDomain.CurrentDomain.BaseDirectory)?.Parent?.Parent?.FullName;
-            if (projectRoot != null && Directory.Exists(Path.Combine(projectRoot, "Data")))
-            {
-                jsonPath = Path.Combine(projectRoot, "Data", "BuildingData.json");
-            }
-            else
-            {
-                // Fallback to current directory structure
-                jsonPath = Path.Combine(Directory.GetCurrentDirectory(), "Data", "BuildingData.json");
-            }
             LoadBuildingData();
             InitializeUI();
             this.Resize += BuildingDataEditor_Resize;
@@ -760,28 +747,16 @@ namespace DNDStrongholdApp.Forms
             }
 
             // Save to file
-            var options = new JsonSerializerOptions { WriteIndented = true };
-            string json = JsonSerializer.Serialize(buildingData, options);
-            File.WriteAllText(jsonPath, json);
+            BuildingTypeService.GetInstance().SaveBuildingData(buildingData);
 
             MessageBox.Show("Building data saved successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void LoadBuildingData()
         {
-            if (File.Exists(jsonPath))
-            {
-                string json = File.ReadAllText(jsonPath);
-                buildingData = JsonSerializer.Deserialize<BuildingData>(json);
-                if (buildingData == null)
-                {
-                    buildingData = new BuildingData();
-                }
-            }
-            else
-            {
-                buildingData = new BuildingData();
-            }
+            // Work on a private copy so unsaved edits never reach the shared data
+            var shared = BuildingTypeService.GetInstance().GetBuildingData();
+            buildingData = JsonSerializer.Deserialize<BuildingData>(JsonSerializer.Serialize(shared)) ?? new BuildingData();
         }
 
         // Skill names still referenced by BuildingData.json that no longer exist in the skill

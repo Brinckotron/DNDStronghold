@@ -25,29 +25,6 @@ namespace DNDStrongholdApp.Commands
     }
 
     // Command for loading JSON data
-    public class LoadBuildingDataCommand : ICommand<BuildingData>
-    {
-        private readonly string[] _possiblePaths = new[]
-        {
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "BuildingData.json"),
-            Path.Combine(Directory.GetCurrentDirectory(), "Data", "BuildingData.json"),
-            Path.Combine(Directory.GetCurrentDirectory(), "..", "Data", "BuildingData.json"),
-            Path.Combine(Directory.GetCurrentDirectory(), "..", "..", "..", "Data", "BuildingData.json")
-        };
-
-        public BuildingData Execute()
-        {
-            string jsonPath = _possiblePaths.FirstOrDefault(File.Exists);
-            if (string.IsNullOrEmpty(jsonPath))
-                return new BuildingData();
-
-            string json = File.ReadAllText(jsonPath);
-            return JsonSerializer.Deserialize<BuildingData>(json) ?? new BuildingData();
-        }
-
-        public bool CanExecute() => true;
-    }
-
     // Command for loading test stronghold data
     public class LoadTestStrongholdDataCommand : ICommand<GameStateService.TestStrongholdData>
     {
@@ -379,12 +356,10 @@ namespace DNDStrongholdApp.Commands
     public class GetAvailableProjectsCommand : ICommand<List<Project>>
     {
         private readonly Building _building;
-        private readonly LoadBuildingDataCommand _loadDataCommand;
 
         public GetAvailableProjectsCommand(Building building)
         {
             _building = building;
-            _loadDataCommand = new LoadBuildingDataCommand();
         }
 
         public List<Project> Execute()
@@ -393,7 +368,7 @@ namespace DNDStrongholdApp.Commands
             
             try
             {
-                var buildingData = _loadDataCommand.Execute();
+                var buildingData = BuildingTypeService.GetInstance().GetBuildingData();
                 var buildingInfo = buildingData.buildings.Find(b => b.type == _building.TypeName);
                 
                 if (buildingInfo != null)

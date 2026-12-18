@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
-using System.IO;
+using DNDStrongholdApp.Services;
 
 namespace DNDStrongholdApp.Models
 {
@@ -73,36 +72,17 @@ namespace DNDStrongholdApp.Models
         // Set default properties based on building type
         private void SetDefaultProperties()
         {
-            // Try multiple possible locations for the JSON file
-            string[] possiblePaths = new[]
+            var buildingData = BuildingTypeService.GetInstance().GetBuildingData();
+            var buildingInfo = buildingData?.buildings.Find(b => b.type == TypeName);
+            if (buildingInfo != null)
             {
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "BuildingData.json"),
-                Path.Combine(Directory.GetCurrentDirectory(), "Data", "BuildingData.json"),
-                Path.Combine(Directory.GetCurrentDirectory(), "..", "Data", "BuildingData.json"),
-                Path.Combine(Directory.GetCurrentDirectory(), "..", "..", "..", "Data", "BuildingData.json")
-            };
-
-            string jsonPath = possiblePaths.FirstOrDefault(File.Exists);
-            
-            if (!string.IsNullOrEmpty(jsonPath))
-            {
-                string json = File.ReadAllText(jsonPath);
-                var buildingData = JsonSerializer.Deserialize<BuildingData>(json);
-                var buildingInfo = buildingData?.buildings.Find(b => b.type == TypeName);
-                if (buildingInfo != null)
-                {
-                    // Get worker slots from level 1 scaling data
-                    var level1Slots = buildingInfo.workerSlotsScaling.FirstOrDefault(w => w.level == 1);
-                    WorkerSlots = level1Slots?.workerSlots ?? 1;
-                    RequiredConstructionPoints = buildingInfo.requiredConstructionPoints;
-                    ConstructionCost = buildingInfo.constructionCost.Select(c => new ResourceCost { ResourceType = (ResourceType)Enum.Parse(typeof(ResourceType), c.resourceType), Amount = c.amount }).ToList();
-                    MaxLevel = buildingInfo.maxLevel;
-                    IsEssential = buildingInfo.isEssential;
-                }
-                else
-                {
-                    SetFallbackProperties();
-                }
+                // Get worker slots from level 1 scaling data
+                var level1Slots = buildingInfo.workerSlotsScaling.FirstOrDefault(w => w.level == 1);
+                WorkerSlots = level1Slots?.workerSlots ?? 1;
+                RequiredConstructionPoints = buildingInfo.requiredConstructionPoints;
+                ConstructionCost = buildingInfo.constructionCost.Select(c => new ResourceCost { ResourceType = (ResourceType)Enum.Parse(typeof(ResourceType), c.resourceType), Amount = c.amount }).ToList();
+                MaxLevel = buildingInfo.maxLevel;
+                IsEssential = buildingInfo.isEssential;
             }
             else
             {
@@ -267,13 +247,7 @@ namespace DNDStrongholdApp.Models
         // Helper to load building data
         private BuildingData LoadBuildingData()
         {
-            string jsonPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "BuildingData.json");
-            if (File.Exists(jsonPath))
-            {
-                string json = File.ReadAllText(jsonPath);
-                return JsonSerializer.Deserialize<BuildingData>(json);
-            }
-            return null;
+            return BuildingTypeService.GetInstance().GetBuildingData();
         }
 
         // method to get Max Level

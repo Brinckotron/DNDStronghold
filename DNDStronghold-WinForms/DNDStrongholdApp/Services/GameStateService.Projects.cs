@@ -139,7 +139,7 @@ namespace DNDStrongholdApp.Services
                 return result;
             }
 
-            var buildingData = new LoadBuildingDataCommand().Execute();
+            var buildingData = BuildingTypeService.GetInstance().GetBuildingData();
             var buildingInfo = buildingData.buildings.Find(b => b.type == building.TypeName);
             int bonus = ProjectResolutionService.ComputeBonus(building, buildingInfo, project, _currentStronghold.NPCs);
             result.Bonus = bonus;

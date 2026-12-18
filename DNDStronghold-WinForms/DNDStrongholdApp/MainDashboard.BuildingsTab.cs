@@ -1177,11 +1177,9 @@ public partial class MainDashboard
                     if (building.IsFunctional())
                     {
                         // Get building info for bonus calculations
-                        string jsonPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "BuildingData.json");
-                        if (File.Exists(jsonPath))
+                        var buildingData = BuildingTypeService.GetInstance().GetBuildingData();
+                        if (buildingData.buildings.Count > 0)
                         {
-                            string json = File.ReadAllText(jsonPath);
-                            var buildingData = System.Text.Json.JsonSerializer.Deserialize<BuildingData>(json);
                             var buildingInfo = buildingData.buildings.Find(b => b.type == building.TypeName);
                         
                         if (buildingInfo != null)
@@ -1312,11 +1310,9 @@ public partial class MainDashboard
                     if (building.IsFunctional() && assignedNPCs.Count > 0)
                     {
                         // For functional buildings with workers, show base upkeep + salaries
-                        string jsonPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "BuildingData.json");
-                        if (File.Exists(jsonPath))
+                        var buildingData = BuildingTypeService.GetInstance().GetBuildingData();
+                        if (buildingData.buildings.Count > 0)
                         {
-                            string json = File.ReadAllText(jsonPath);
-                            var buildingData = System.Text.Json.JsonSerializer.Deserialize<BuildingData>(json);
                             var buildingInfo = buildingData.buildings.Find(b => b.type == building.TypeName);
                             
                             if (buildingInfo != null)
@@ -1431,11 +1427,9 @@ public partial class MainDashboard
                     if (building.IsFunctional() && assignedNPCs.Count > 0)
                     {
                         // For functional buildings with workers, show base upkeep + salaries
-                        string jsonPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "BuildingData.json");
-                        if (File.Exists(jsonPath))
+                        var buildingData = BuildingTypeService.GetInstance().GetBuildingData();
+                        if (buildingData.buildings.Count > 0)
                         {
-                            string json = File.ReadAllText(jsonPath);
-                            var buildingData = System.Text.Json.JsonSerializer.Deserialize<BuildingData>(json);
                             var buildingInfo = buildingData.buildings.Find(b => b.type == building.TypeName);
                             
                             if (buildingInfo != null)
@@ -1539,11 +1533,9 @@ public partial class MainDashboard
                     workersListView.Items.Clear();
 
                     // Get building info for skill relevance
-                    string jsonPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "BuildingData.json");
-                    if (File.Exists(jsonPath))
+                    var buildingData = BuildingTypeService.GetInstance().GetBuildingData();
+                    if (buildingData.buildings.Count > 0)
                     {
-                        string json = File.ReadAllText(jsonPath);
-                        var buildingData = System.Text.Json.JsonSerializer.Deserialize<BuildingData>(json);
                         var buildingInfo = buildingData.buildings.Find(b => b.type == building.TypeName);
 
                         // Add regular workers first (workers not assigned to current project)
@@ -1692,11 +1684,9 @@ public partial class MainDashboard
                 // Update button states
                 if (upgradeButton != null)
                 {
-                    string jsonPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "BuildingData.json");
-                    if (File.Exists(jsonPath))
+                    var buildingData = BuildingTypeService.GetInstance().GetBuildingData();
+                    if (buildingData.buildings.Count > 0)
                     {
-                        string json = File.ReadAllText(jsonPath);
-                        var buildingData = System.Text.Json.JsonSerializer.Deserialize<BuildingData>(json);
                         var buildingInfo = buildingData.buildings.Find(b => b.type == building.TypeName);
                         bool isMaxLevel = buildingInfo != null && building.Level >= buildingInfo.maxLevel;
                         bool canUpgrade = building.ConstructionStatus == BuildingStatus.Complete && 
@@ -1790,7 +1780,7 @@ public partial class MainDashboard
 
                     if (projectBonusLabel != null)
                     {
-                        var data = new LoadBuildingDataCommand().Execute();
+                        var data = BuildingTypeService.GetInstance().GetBuildingData();
                         var info = data.buildings.Find(b => b.type == building.TypeName);
                         int bonus = ProjectResolutionService.ComputeBonus(building, info, building.CurrentProject, _stronghold.NPCs);
                         projectBonusLabel.Text = building.CurrentProject.RollMode == ProjectRollMode.None
@@ -2027,19 +2017,7 @@ public partial class MainDashboard
         if (building == null) return;
         
         // Get building info from BuildingData.json
-        string jsonPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "BuildingData.json");
-        if (!File.Exists(jsonPath))
-        {
-            MessageBox.Show(
-                "Building data file not found. Cannot proceed with upgrade.",
-                "Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
-            return;
-        }
-
-        string json = File.ReadAllText(jsonPath);
-        var buildingData = System.Text.Json.JsonSerializer.Deserialize<BuildingData>(json);
+        var buildingData = BuildingTypeService.GetInstance().GetBuildingData();
         var buildingInfo = buildingData.buildings.Find(b => b.type == building.TypeName);
             
         if (buildingInfo == null)
