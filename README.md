@@ -2,6 +2,10 @@
 
 A comprehensive application for Dungeon Masters to manage player strongholds in D&D campaigns. This app enables tracking resources, buildings, NPCs, economy, and time progression on a weekly basis.
 
+See the [player and DM system map](USER_SYSTEM_MAP.md) for the weekly workflow, system interactions, complexity, usefulness and completion ratings.
+
+The [player experience implementation plan](PLAYER_EXPERIENCE_PLAN.md) covers the first four improvement priorities, layout safeguards and acceptance checks for the WinForms app.
+
 ## Project Overview
 
 This application allows players and DMs to:
@@ -10,7 +14,7 @@ This application allows players and DMs to:
 - Track and manage resources (gold, food, Timber, stone, etc.)
 - Progress time on a weekly basis with a turn-based system
 - Record events in a detailed journal system
-- Manage missions and special events
+- Run building projects, trade caravans and special events
 - Track income, upkeep, and the stronghold's economy
 
 ## Documentation
@@ -32,7 +36,7 @@ This repository contains the following design and planning documents:
 - **Building System**: Construct and upgrade various building types
 - **NPC Management**: Recruit, assign, and develop different NPC types
 - **Journal System**: Record events and generate weekly reports
-- **Mission System**: Send NPCs on missions for rewards
+- **Projects and trade missions**: Assign workers through Buildings and send caravans through Trade. The standalone Missions tab is a placeholder.
 - **Economy System**: Track income, expenses, and manage stronghold finances
 
 ### Building Types
