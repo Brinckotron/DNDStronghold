@@ -279,6 +279,10 @@ namespace DNDStrongholdApp.Models
             var skill = Skills.Find(s => s.Name == skillName);
             if (skill != null)
             {
+                // A skill maxes out at level 5, independent of the total cap
+                if (skill.Level >= 5)
+                    return false;
+
                 skill.Experience += Services.TraitService.ModifyExperienceGain(this, amount);
                 
                 // Check if skill should level up

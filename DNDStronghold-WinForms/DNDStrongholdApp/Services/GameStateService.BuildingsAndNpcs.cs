@@ -44,6 +44,7 @@ namespace DNDStrongholdApp.Services
         // Internal method called by AddBuildingCommand
         internal void ExecuteAddBuildingAndDeductCosts(Building building, bool ignoreCosts = false)
         {
+            building.ConstructionCostsWaived = ignoreCosts;
             if (!ignoreCosts)
             {
                 foreach (var cost in building.ConstructionCost)
@@ -346,27 +347,32 @@ namespace DNDStrongholdApp.Services
                 return false;
             }
             
-            // Refund construction costs
-            foreach (var cost in building.ConstructionCost)
+            // Refund construction costs — only what was actually paid
+            if (!building.ConstructionCostsWaived)
             {
-                var resource = _currentStronghold.Resources.Find(r => r.Type == cost.ResourceType);
-                if (resource != null)
+                foreach (var cost in building.ConstructionCost)
                 {
-                    resource.Amount += cost.Amount;
+                    var resource = _currentStronghold.Resources.Find(r => r.Type == cost.ResourceType);
+                    if (resource != null)
+                    {
+                        resource.Amount += cost.Amount;
+                    }
                 }
             }
-            
+
             // Add journal entry
             string title = string.IsNullOrWhiteSpace(building.Name) || building.Name == building.TypeName ?
                 $"{building.TypeName} construction canceled" :
                 $"{building.Name} ({building.TypeName}) construction canceled";
-                
+
             _currentStronghold.Journal.Add(new JournalEntry(
                 _currentStronghold.CurrentWeek,
                 _currentStronghold.YearsSinceFoundation,
                 JournalEntryType.Event,
                 title,
-                $"The planned construction has been canceled and resources have been refunded."
+                building.ConstructionCostsWaived
+                    ? "The planned construction has been canceled."
+                    : "The planned construction has been canceled and resources have been refunded."
             ));
             
             // Remove the building

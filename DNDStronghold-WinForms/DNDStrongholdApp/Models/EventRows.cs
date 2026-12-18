@@ -791,13 +791,13 @@ namespace DNDStrongholdApp.Models
             if (ev.Kind == EventTemplateKind.Arrival && ArrivalMatters(ev.Arrival, force: true))
                 effects.Add(new EventEffect { Kind = EventEffectKind.Arrivals, Arrivals = ev.Arrival });
             if (ev.WeeklyMorale != 0)
-                effects.Add(new EventEffect { Kind = EventEffectKind.Morale, Amount = ev.WeeklyMorale });
+                effects.Add(new EventEffect { Kind = EventEffectKind.WeeklyMorale, Amount = ev.WeeklyMorale });
             if (ev.PerceptionModifier != 0)
                 effects.Add(new EventEffect { Kind = EventEffectKind.Perception, Amount = ev.PerceptionModifier });
             if (ev.WeeklyResources != null)
             {
                 foreach (var resource in ev.WeeklyResources.Where(r => r != null && r.Amount != 0))
-                    effects.Add(new EventEffect { Kind = EventEffectKind.Resource, Resource = resource.ResourceType, Amount = resource.Amount });
+                    effects.Add(new EventEffect { Kind = EventEffectKind.WeeklyResource, Resource = resource.ResourceType, Amount = resource.Amount });
             }
             if (ev.SicknessWave || ev.InitialSick > 0 || ev.SickPerWeek > 0)
                 effects.Add(new EventEffect { Kind = EventEffectKind.Sickness, Extra = Math.Max(0, ev.InitialSick), Extra2 = Math.Max(0, ev.SickPerWeek) });
@@ -1100,6 +1100,7 @@ namespace DNDStrongholdApp.Models
                 case EventEffectKind.Casualties:
                     return row.Casualties != null && CasualtyMatters(row.Casualties);
                 case EventEffectKind.Heal:
+                    return row.Amount > 0;
                 case EventEffectKind.Sickness:
                     return row.Extra > 0 || row.Extra2 > 0;
                 case EventEffectKind.Offer:

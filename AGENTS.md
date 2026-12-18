@@ -10,7 +10,8 @@
 
 - `dotnet build` from `DNDStronghold-WinForms/DNDStrongholdApp/` — expect 0 errors and ~545 warnings (mostly nullability; pre-existing).
 - `dotnet run -- sim` plays a 30-week scripted game headlessly and writes `sim-week30.txt` next to the exe. Use it to smoke-test rule changes. `p`, `p1`, `d` flags are documented in the README; `sim` is not.
-- There is no test suite yet; `TEST_PLAN.md` at the repo root is the approved plan for one.
+- `dotnet test DNDStronghold-WinForms/DNDStrongholdApp.Tests` from the repo root runs the xUnit suite (~818 tests, no parallelization). Shared fixtures live in `Builders.cs`; `NewHold` always adds a Keep, an auto-created traitless Steward, and zeroed enemy factions — unsuppress/re-power before testing random draws or raids.
+- The test project copies the app's `Data/*.json` to `Catalog/` on build, so catalog tests run against the real fixture; app code resolves fixture data from the output `Data/` folder.
 - `rg` is not installed on this machine; use `grep -rn`/`find`.
 
 ## Conventions to know

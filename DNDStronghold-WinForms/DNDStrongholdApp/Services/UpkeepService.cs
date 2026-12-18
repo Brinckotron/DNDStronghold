@@ -61,10 +61,23 @@ namespace DNDStrongholdApp.Services
 
         public static int WorkerSalary(NPC npc)
         {
-            if (npc?.Skills == null || npc.Skills.Count == 0)
-                return 1;
-            int skill = npc.Skills.Max(s => s.Level);
-            return Math.Max(1, (int)Math.Ceiling(skill / 2.0));
+            int salary = 1;
+            if (npc?.Skills != null && npc.Skills.Count > 0)
+            {
+                int skill = npc.Skills.Max(s => s.Level);
+                salary = Math.Max(1, (int)Math.Ceiling(skill / 2.0));
+            }
+            if (npc?.Traits != null)
+            {
+                foreach (var trait in npc.Traits)
+                {
+                    if (trait.Type == NPCTraitType.Expensive)
+                        salary += 1;
+                    else if (trait.Type == NPCTraitType.Charitable)
+                        salary -= 1;
+                }
+            }
+            return Math.Max(1, salary);
         }
 
         public static KeepPriority PriorityForBuilding(Building building, bool constructionCrew)

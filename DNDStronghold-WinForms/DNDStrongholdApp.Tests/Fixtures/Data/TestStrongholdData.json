@@ -1,0 +1,85 @@
+{
+  "strongholdName": "New Stronghold",
+  "strongholdLocation": "Unknown",
+  "reputation": 10,
+  "buildings": [
+    {
+      "type": "Farm",
+      "name": "Central Farm",
+      "constructionStatus": "Complete"
+    },
+    {
+      "type": "Watchtower", 
+      "name": "North Watchtower",
+      "constructionStatus": "Complete"
+    },
+    {
+      "type": "Smithy",
+      "name": "Town Smithy", 
+      "constructionStatus": "Complete"
+    },
+    {
+      "type": "Laboratory",
+      "name": "Research Laboratory",
+      "constructionStatus": "Complete"
+    },
+    {
+      "type": "TradeOffice",
+      "name": "Trade Office",
+      "constructionStatus": "Complete",
+      "level": 2
+    }
+  ],
+  "npcs": [
+    { "type": "Peasant" },
+    { "type": "Peasant" },
+    { "type": "Peasant" },
+    { "type": "Peasant" },
+    { "type": "Laborer" },
+    { "type": "Laborer" },
+    { "type": "Laborer" },
+    { "type": "Farmer" },
+    { "type": "Farmer" },
+    { "type": "Farmer" },
+    { "type": "Militia" },
+    { "type": "Militia" },
+    { "type": "Scout" },
+    { "type": "Scout" },
+    { "type": "Artisan" },
+    { "type": "Artisan" },
+    { "type": "Scholar" },
+    { "type": "Scholar" },
+    { "type": "Merchant" },
+    { "type": "Merchant" },
+    { "type": "Militia", "title": "Hero", "hero": true, "skills": { "Combat": 4 } },
+    { "type": "Scholar", "title": "Arcanist", "spellcaster": true, "magicAssist": true, "skills": { "Arcana": 3 } },
+    { "type": "Scholar", "title": "Priest", "spellcaster": true, "magicAssist": true, "skills": { "Faith": 5 } }
+  ],
+  "assignments": [
+    {
+      "buildingType": "Farm",
+      "npcTypes": ["Farmer", "Farmer", "Farmer"],
+      "maxWorkers": 3
+    },
+    {
+      "buildingType": "Watchtower", 
+      "npcTypes": ["Militia", "Scout"],
+      "maxWorkers": 2
+    },
+    {
+      "buildingType": "Smithy",
+      "npcTypes": ["Artisan", "Artisan"],
+      "maxWorkers": 2
+    },
+    {
+      "buildingType": "Laboratory",
+      "npcTypes": ["Scholar", "Scholar"],
+      "maxWorkers": 2
+    },
+    {
+      "buildingType": "TradeOffice",
+      "npcTypes": ["Merchant", "Merchant"],
+      "maxWorkers": 2
+    }
+  ]
+} 

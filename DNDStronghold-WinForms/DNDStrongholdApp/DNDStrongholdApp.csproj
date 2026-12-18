@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="DNDStrongholdApp.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="Data\BuildingData.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

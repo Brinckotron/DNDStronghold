@@ -424,7 +424,7 @@ namespace DNDStrongholdApp.Services
                         Id = building.Id,
                         Name = building.Name,
                         Type = "Building Repair",
-                        WeeksRemaining = building.RepairTimeRemaining
+                        WeeksRemaining = building.ConstructionTimeRemaining
                     });
                 }
                 else if (building.ConstructionStatus == BuildingStatus.Upgrading)

@@ -337,7 +337,7 @@ namespace DNDStrongholdApp.Models
             if (RaidSize < 1)
                 RaidSize = 10;
 
-            if (Frequency == RaidFrequencyTier.VeryRare && RaidFrequencyPercent != 3 && RaidFrequencyPercent > 0)
+            if (Frequency == RaidFrequencyTier.VeryRare && RaidFrequencyPercent != BaseFrequencyPercent && RaidFrequencyPercent > 0)
             {
                 Frequency = RaidFrequency.FromLegacyPercent(RaidFrequencyPercent);
                 CustomFrequencyPercent = RaidFrequencyPercent;
