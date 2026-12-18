@@ -37,6 +37,8 @@ namespace DNDStrongholdApp.Models
     public class Stronghold
     {
         public string Id { get; set; } = Guid.NewGuid().ToString();
+        // Saves made before versioning deserialize this as 0.
+        public int SaveVersion { get; set; } = 0;
         public string Name { get; set; } = "New Stronghold";
         public string Location { get; set; } = "Unknown";
         public int Level { get; set; } = 1;
