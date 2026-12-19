@@ -51,10 +51,7 @@ namespace DNDStrongholdApp.Forms
             this.Text = _isEmergencyMode ? "⚠️ Emergency Food Rationing" : "Manage Food Rationing";
             
             // Set dialog size and properties
-            this.Size = new Size(950, 700);
-            this.StartPosition = FormStartPosition.CenterParent;
-            this.FormBorderStyle = FormBorderStyle.Sizable;
-            this.MinimumSize = new Size(900, 600);
+            DesktopLayout.Dialog(this, new Size(980, 720), new Size(880, 600));
             
             CreateDialogLayout();
             PopulateNPCList();
@@ -75,8 +72,8 @@ namespace DNDStrongholdApp.Forms
             // Set row styles: Summary, NPC List, Controls, Buttons
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 100)); // Summary panel
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));  // NPC list (grows)
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));  // Bulk controls
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));  // Action buttons
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));      // Bulk controls
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));      // Action buttons
             
             // 1. Summary Panel
             var summaryPanel = CreateSummaryPanel();
@@ -176,6 +173,7 @@ namespace DNDStrongholdApp.Forms
             _npcListView.Columns.Add("Food Consumption", 130);
             _npcListView.Columns.Add("Assignment", 180);
             _npcListView.Columns.Add("Ration Level", 120);
+            DesktopLayout.Columns(_npcListView, 3, 2, 2, 2, 3, 2);
             
             // Add column click handler for sorting
             _npcListView.ColumnClick += NPCListView_ColumnClick;
@@ -220,9 +218,9 @@ namespace DNDStrongholdApp.Forms
             
             _applyToSelectedButton = new Button
             {
-                Text = "Apply",
-                Width = 80,
-                Height = 30,
+                Text = "Set Rations",
+                AutoSize = true,
+                Padding = new Padding(8, 4, 8, 4),
                 Margin = new Padding(0, 0, 20, 0)
             };
             _applyToSelectedButton.Click += ApplyToSelectedButton_Click;
@@ -230,8 +228,8 @@ namespace DNDStrongholdApp.Forms
             _emergencyRationingButton = new Button
             {
                 Text = "Automatic Redistribution",
-                Width = 250,
-                Height = 30,
+                AutoSize = true,
+                Padding = new Padding(8, 4, 8, 4),
                 BackColor = Color.Orange,
                 Margin = new Padding(0, 0, 10, 0)
             };
@@ -240,8 +238,8 @@ namespace DNDStrongholdApp.Forms
             _resetButton = new Button
             {
                 Text = "Reset All",
-                Width = 80,
-                Height = 30
+                AutoSize = true,
+                Padding = new Padding(8, 4, 8, 4)
             };
             _resetButton.Click += ResetButton_Click;
             
@@ -272,17 +270,17 @@ namespace DNDStrongholdApp.Forms
             _cancelButton = new Button
             {
                 Text = "Cancel",
-                Width = 80,
-                Height = 35,
+                AutoSize = true,
+                Padding = new Padding(8, 6, 8, 6),
                 DialogResult = DialogResult.Cancel,
                 Margin = new Padding(0, 0, 10, 0)
             };
             
             _applyButton = new Button
             {
-                Text = "Apply Changes",
-                Width = 120,
-                Height = 35,
+                Text = "Confirm Changes",
+                AutoSize = true,
+                Padding = new Padding(8, 6, 8, 6),
                 BackColor = Color.LightGreen,
                 Font = new Font(SystemFonts.DefaultFont, FontStyle.Bold)
             };
@@ -290,6 +288,8 @@ namespace DNDStrongholdApp.Forms
             
             layout.Controls.Add(_cancelButton);
             layout.Controls.Add(_applyButton);
+            this.AcceptButton = _applyButton;
+            this.CancelButton = _cancelButton;
             
             panel.Controls.Add(layout);
             return panel;
@@ -337,12 +337,6 @@ namespace DNDStrongholdApp.Forms
                 
                 item.Tag = npc.Id;
                 _npcListView.Items.Add(item);
-            }
-            
-            // Auto-resize columns
-            foreach (ColumnHeader column in _npcListView.Columns)
-            {
-                column.Width = -2; // Auto-size to content
             }
         }
 

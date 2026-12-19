@@ -94,7 +94,7 @@ namespace DNDStrongholdApp.Forms
             _heroes = heroes;
 
             Text = "Heroic Act — Rally";
-            Size = new Size(480, 250);
+            Size = new Size(500, 250);
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -128,7 +128,7 @@ namespace DNDStrongholdApp.Forms
             var rollButton = new Button { Text = "Roll", Location = new Point(180, 132), Size = new Size(64, 26) };
             rollButton.Click += (_, _) => _roll.Value = Random.Shared.Next(1, 101);
 
-            var rally = new Button { Text = "Rally", Location = new Point(230, 172), Size = new Size(100, 30) };
+            var rally = new Button { Text = "Rally", Location = new Point(220, 172), Size = new Size(100, 30) };
             rally.Click += (_, _) =>
             {
                 if (_heroBox.SelectedIndex < 0) return;
@@ -140,8 +140,8 @@ namespace DNDStrongholdApp.Forms
             var skip = new Button
             {
                 Text = "Let the loss stand",
-                Location = new Point(340, 172),
-                Size = new Size(110, 30),
+                Location = new Point(330, 172),
+                Size = new Size(140, 30),
                 DialogResult = DialogResult.Cancel
             };
 

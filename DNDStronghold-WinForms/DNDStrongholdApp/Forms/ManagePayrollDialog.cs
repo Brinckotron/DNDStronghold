@@ -56,10 +56,7 @@ namespace DNDStrongholdApp.Forms
         private void InitializeDialog()
         {
             Text = "Manage Payroll / Upkeep";
-            Size = new Size(920, 660);
-            MinimumSize = new Size(800, 520);
-            StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.Sizable;
+            DesktopLayout.Dialog(this, new Size(960, 700), new Size(800, 520));
 
             var root = new TableLayoutPanel
             {
@@ -70,8 +67,8 @@ namespace DNDStrongholdApp.Forms
             };
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 110));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             root.Controls.Add(CreateSummaryPanel(), 0, 0);
             root.Controls.Add(CreateListPanel(), 0, 1);
@@ -139,6 +136,7 @@ namespace DNDStrongholdApp.Forms
             _workerList.Columns.Add("Role", 100);
             _workerList.Columns.Add("Status", 160);
             _workerList.ItemChecked += WorkerList_ItemChecked;
+            DesktopLayout.Columns(_workerList, 3, 3, 3, 1, 2, 3);
 
             box.Controls.Add(_workerList);
             return box;
@@ -190,7 +188,7 @@ namespace DNDStrongholdApp.Forms
 
             _unassignSelectedButton = new Button
             {
-                Text = "Check selected",
+                Text = "Mark selected for layoff",
                 AutoSize = true,
                 Padding = new Padding(8, 4, 8, 4)
             };

@@ -268,7 +268,7 @@ namespace DNDStrongholdApp.Forms
             public HealerEntry(NPC npc) => Npc = npc;
 
             public override string ToString() =>
-                $"{Npc.Name} — Faith {Npc.FaithLevel} ({Npc.HealPointsRemaining} left)";
+                $"{Npc.Name} — Faith {Npc.FaithLevel}";
         }
 
         private sealed class PatientEntry

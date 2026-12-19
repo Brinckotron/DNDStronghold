@@ -66,6 +66,7 @@ namespace DNDStrongholdApp.Forms
             _list.Columns.Add("Route", 140);
             _list.Columns.Add("Kind", 120);
             _list.Columns.Add("Duration", 110);
+            DesktopLayout.Columns(_list, 5, 2, 2, 1);
             _list.SelectedIndexChanged += (_, _) => LoadSelected();
             root.Controls.Add(_list, 0, 1);
 

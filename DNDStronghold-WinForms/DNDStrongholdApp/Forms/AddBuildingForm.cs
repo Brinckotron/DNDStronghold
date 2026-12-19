@@ -541,7 +541,7 @@ namespace DNDStrongholdApp.Forms
             {
                 using (var crewDialog = new ConstructionCrewAssignmentDialog(_stronghold.NPCs, building, "Construction"))
                 {
-                    if (crewDialog.ShowDialog() == DialogResult.OK && crewDialog.AssignedCrewIds.Count > 0)
+                    if (crewDialog.ShowDialog(this) == DialogResult.OK && crewDialog.AssignedCrewIds.Count > 0)
                     {
                         _gameStateService.AssignConstructionCrewToBuilding(building.Id, crewDialog.AssignedCrewIds);
                     }

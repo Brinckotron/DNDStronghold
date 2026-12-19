@@ -1,12 +1,14 @@
 # Stronghold player experience: implementation handoff
 
-**Status: planned, not implemented.** Target: .NET 8 WinForms. Based on the four priorities in [the user system map](USER_SYSTEM_MAP.md), not the abandoned React implementation plan. Baseline inspected at `47d68ab`; use method names below rather than line numbers.
+**Status: Phases 0, 0B and 0C closed. Phase 1A not started.** Target: .NET 8 WinForms. Based on the four priorities in [the user system map](USER_SYSTEM_MAP.md), not the abandoned React implementation plan. Use the [Phase 0B closeout](PLAYER_EXPERIENCE_BASELINE/0B/README.md) as the desktop baseline. Original review at `47d68ab`; use method names below rather than line numbers.
 
 ## Delivery order
 
 | Batch | The question a player must be able to answer | Deliverable | Relative effort |
 |---|---|---|---|
 | 0 | Can I still see and operate everything? | Baseline, test saves and layout safeguards | Small |
+| 0B | Can I use the dashboard windowed and maximized? | Desktop layout remediation and verification | Large |
+| 0C | Can I read the choices, understand the consequences and reach the actions? | Dialog inventory and targeted layout fixes | Large |
 | 1A / 1B | What changes if I commit these people? | Read-only comparisons, then worker, crew and project UI | Large |
 | 2 | How long will stocks last, and what can I do? | Resource outlook, explanations and links | Medium |
 | 3 | How do I start a project or open a route? | Guided entry points into existing workflows | Medium |
@@ -21,14 +23,25 @@ Work in order. Keep each batch independently reviewable and buildable. Do not ha
 
 Paths below are relative to `DNDStronghold-WinForms/DNDStrongholdApp/`; tests are in the sibling `DNDStrongholdApp.Tests/`. Read `AGENTS.md` first. Use matching `MainDashboard.*` and `GameStateService.*` partials, not generated designer code. Use `BuildingTypeService.GetInstance().GetBuildingData()` for building definitions, never a second file reader.
 
-- [ ] From the repository root run `dotnet build DNDStronghold-WinForms/DNDStrongholdApp` and `dotnet test DNDStronghold-WinForms/DNDStrongholdApp.Tests`. Record actual results and warning baseline. The previous review passed 818 tests. Close running app instances you started before rebuilding.
-- [ ] From the app folder run `dotnet run -- p` for initial play, `dotnet run -- p1` for populated history and ongoing work. Use disposable saves, never overwrite a campaign or edit a shared catalog to make fixtures.
-- [ ] Capture before images of Dashboard, Buildings (Workforce and Projects expanded), worker and crew dialogs, Available Projects, Resources, Weekly Report, Trade and destination/cargo dialogs. Include DM Mode on and off for panels with conditional buttons. Record outer window size, display scale and working area. List existing clipping separately from regressions.
-- [ ] Prepare reusable examples: no office or routes; free staffed office; occupied route plus busy office; food deficit and material shortage; high and low morale; long NPC, building and settlement names. Use test builders for rule combinations that are awkward to reach in the UI.
+- [x] From the repository root run `dotnet build DNDStronghold-WinForms/DNDStrongholdApp` and `dotnet test DNDStronghold-WinForms/DNDStrongholdApp.Tests`. Record actual results and warning baseline. The previous review passed 818 tests. Close running app instances you started before rebuilding.
+- [x] From the app folder run `dotnet run -- p` for initial play, `dotnet run -- p1` for populated history and ongoing work. Use disposable saves, never overwrite a campaign or edit a shared catalog to make fixtures.
+- [x] Capture before images of Dashboard, Buildings (Workforce and Projects expanded), worker and crew dialogs, Available Projects, Resources, Weekly Report, Trade and destination/cargo dialogs. Include DM Mode on and off for panels with conditional buttons. Record outer window size, display scale and working area. List existing clipping separately from regressions.
+- [x] Prepare reusable examples: no office or routes; free staffed office; occupied route plus busy office; food deficit and material shortage; high and low morale; long NPC, building and settlement names. Use test builders for rule combinations that are awkward to reach in the UI.
+- [x] Record [baseline failures and unverified configurations](PLAYER_EXPERIENCE_BASELINE/README.md#open-checks). Phase 0B replaces the 800 x 600 gate with supported desktop checks; recheck failures before 1A.
+
+## 0B. Responsive desktop remediation
+
+- [x] Diagnose Resources stalls and stabilize column sizing.
+- [x] Fit windows to the working area, restore dashboard placement outside campaign saves and select compact, standard or expanded layouts using available client space.
+- [x] Reflow Dashboard, Buildings, Resources, Trade and Weekly Report without changing game actions.
+- [x] Make worker (1050 x 650), crew (800 x 700), Available Projects (1150 x 850), destination (850 x 550) and cargo (1100 x 700) resizable with measured actions. Target minimums respectively 850 x 550, 650 x 550, 950 x 700, 700 x 450 and 950 x 600, capped to working area.
+- [x] Verify build, tests, small/default/maximized views, resizing, DM toggles, selection and keyboard behavior on the primary display. See [results and limits](PLAYER_EXPERIENCE_BASELINE/0B/README.md).
+- [x] Enlarge the NPC Skills list while retaining the scrollable Bio. Verify the Buildings State fill for construction, repairs and upgrades, retaining percentages, time estimates and sorting.
+- [x] Close Phase 0B against the primary desktop criteria. Outstanding compatibility checks are recorded separately, not claimed as passed.
 
 ### Layout contract for every batch
 
-The main form declares an 800 x 600 minimum but starts around 1228 x 921. Available Projects starts at 980 x 860 with an 860 x 720 minimum. The two assignment dialogs are fixed at 800 x 500 and 500 x 600. **These are outer sizes, not space available to controls.** The taskbar, borders, menu, Next Turn and status strip all consume space.
+The revised desktop target is a 1200 x 800 minimum and 1440 x 960 default, bounded by usable working area. Primary display: 1920 x 1080 at 125%. **These are outer sizes, not space available to controls.** The taskbar, borders, menu, Next Turn and status strip all consume space.
 
 1. **Fit the actual working area.** Check `MainDashboard.InitializeDashboard` and every touched dialog after autoscaling. Use the owner's `Screen.WorkingArea` and current `ClientSize`. Cap initial size and position to the usable monitor; where an old minimum exceeds it, provide a compact layout and a reachable smaller minimum. Never raise the main minimum to hide overflow. Preserve WinForms font scaling, system colors and the existing visual style.
 2. **Give every new control a place.** Use a dock-filled `TableLayoutPanel` with measured `AutoSize` header/footer, remaining space for content, and margins. Use a wrapping `FlowLayoutPanel` for actions where helpful. Never overlay a control, use negative widths, reduce font size, or assume a fixed pixel row fits scaled text. Do not append text to a fixed-height label without accommodating wrapping.
@@ -36,17 +49,29 @@ The main form declares an 800 x 600 minimum but starts around 1228 x 921. Availa
 4. **Protect readability.** Fit essential list columns to available client width after borders and scrollbars; keep signs, units, totals and action captions intact. Allow scrolling for secondary columns. Long names may use ellipsis only if the full value is available by keyboard as well as mouse. Warnings require words, not color alone. No tooltip-only instructions. Preserve `Tag` lookups, focus, selected IDs, tab order, Enter/Escape and existing double-click shortcuts.
 5. **Avoid layout churn.** Construct controls once. Update values in place; use `SuspendLayout`/`ResumeLayout` and list `BeginUpdate`/`EndUpdate` in balanced pairs. Recalculate on resize, font/DPI and DM visibility changes. Avoid recursive resize handlers and duplicate subscriptions. Hidden actions must release space; inspect `MainDashboard.DmTools.UpdateDMButtonVisibility` for code that resets fixed row heights.
 
-### Required visual checks
+### Visual acceptance and compatibility
+
+Required for visual changes: build and full tests without new warnings, primary desktop checks at 1920 x 1080 and 125%, usable primary actions, no freezes or regressions, and unchanged gameplay and save compatibility. Exercise keyboard behavior for the affected actions. Other native configurations and exhaustive keyboard traversal are additional compatibility checks, not prerequisites when unavailable or deferred. Record actual defects separately; a known failure is not an unverified check.
 
 | Check | Minimum exercise |
 |---|---|
-| Small | 800 x 600 outer main window at 100%; dialogs at smallest supported working area. Check every action without dragging the window off-screen. |
-| Laptop | 1366 x 768 desktop with taskbar, 100% and 125%; open dialogs from a non-maximized parent near a screen edge. |
-| Large / scaled | 1920 x 1080 at 100% and 150%; resize down and back, maximize/restore, and move between different-DPI monitors if available. |
+| Small | 1200 x 800 outer main window; dialogs at smallest supported working area. Check every action without dragging the window off-screen. |
+| Standard / expanded | 1440 x 960 and maximized on the primary desktop; resize down and back, maximize/restore, open dialogs from a non-maximized parent near a screen edge. |
+| Additional compatibility | 1366 x 768 with taskbar at 100% and 125%; 1920 x 1080 at 100% and 150%; mixed-DPI monitor transfers and exhaustive keyboard traversal when available. |
 | Content stress | DM on/off, empty and populated lists, 60-character names, multi-digit signed changes, active warnings, expanded sections and a long project description. |
 | Keyboard | Reach every new action with Tab; activate with Enter/Space; Escape without unintended commit; verify focus returns to the originating item. |
 
 For each batch, capture matching before/after views of affected screens at small and normal sizes plus a high-DPI example. Inspect the rendered text, not just the accessibility tree. Fail for overlap, missing buttons, cropped numbers, labels obscuring values, unreachable rows, off-screen dialog actions or lost selection. Fix existing defects that prevent the new path from working; document unrelated ones. If a scale or device cannot be tested, mark it **unverified**, not passed. Do not change the user's desktop settings to run tests.
+
+## 0C. Dialog audit and standardization
+
+- [x] 0C.1 Inventory named, nested and inline dialogs, identify callers, record sizing and keyboard defaults, and capture representative before views. See [inventory and findings](PLAYER_EXPERIENCE_BASELINE/0C/README.md).
+- [x] 0C.2 Restore obscured actions and inputs first: Repair, Upgrade, Edit NPC and the setup picker. Check Add Building in both modes and Add NPC alongside them. All fixed dialogs are resizable with working-area-aware fitting; Repair/Upgrade show "needed · in stock" per cost line; Edit NPC restores the Traits checklist and Condition fields; Add Building verified in normal and DM modes unchanged. See [after views](PLAYER_EXPERIENCE_BASELINE/0C/after).
+- [x] 0C.3 Make choices and consequences readable: event decisions, arrivals, building availability, Trade Fair, payroll and rationing. Event choices now stack vertically with wrapping labels and a permanently reachable "Decide later"; the story area is sized to its content. Payroll and rationing gained proportional columns and clearly named actions ("Mark selected for layoff", "Set Rations", "Confirm Changes"); rationing now honors Enter/Escape. See [after views](PLAYER_EXPERIENCE_BASELINE/0C/after). Pre-turn warnings remain to be reviewed in 0C.4.
+- [x] 0C.4 Check the remaining active paths, especially combat, project rolls, magic and editor variants. 26 dialogs plus both inline pre-turn warnings captured; only five small fixes were needed (Rally skip button, morale effect row height, healer combo text, market-events columns, wrapped warning heights). Everything else verified compliant. See [after views](PLAYER_EXPERIENCE_BASELINE/0C/after).
+- [x] 0C.5 Compare affected dialogs against the evidence, record deferred items, verify commit/cancel behavior and run build/tests before closing. Commit/cancel contracts re-verified on all modified dialogs; deferred items recorded in the [0C README](PLAYER_EXPERIENCE_BASELINE/0C/README.md); build 0 errors, 821 tests pass.
+
+Prioritize readable text, efficient use of space and clear decisions over uniform dimensions. Keep primary actions outside scrolling content. Apply the desktop acceptance criteria above, preserving forced choices and all existing gameplay rules.
 
 ## 1A. Build a trustworthy assignment comparison
 
@@ -133,7 +158,9 @@ For each batch, capture matching before/after views of affected screens at small
 
 | Batch | Behavior/tests | Small / normal / scaled screenshots | DM and keyboard | Remaining issues / next item |
 |---|---|---|---|---|
-| 0 | Pending | Pending | Pending | Capture baseline |
+| 0 | `8db3767`: 545 warnings, 0 errors; 818 passed, 0 failed/skipped; `p`, `p1`, 5 fixture round trips | [125% before images](PLAYER_EXPERIENCE_BASELINE/125pct), [96 DPI diagnostic](PLAYER_EXPERIENCE_BASELINE/96dpi) | DM off/on; Tab and Escape handled in five dialogs | [Historical findings](PLAYER_EXPERIENCE_BASELINE/README.md#open-checks) superseded by 0B |
+| 0B | Closed: 497 warnings, 0 errors; 821 passed, 0 failed/skipped; 20 Resources cycles | [Before](PLAYER_EXPERIENCE_BASELINE/0B/before) / [after](PLAYER_EXPERIENCE_BASELINE/0B/after) at 125%, including NPC Skills and building progress | DM off/on, Tab/Escape, worker Enter/Space, cancel and return focus | [Compatibility notes](PLAYER_EXPERIENCE_BASELINE/0B/README.md#remaining-checks) |
+| 0C | Closed: 0C.1–0C.5 complete; 497 warnings, 0 errors; 821 passed; commit/cancel contracts verified on all modified dialogs | [26 before views](PLAYER_EXPERIENCE_BASELINE/0C/before) and [68 after views](PLAYER_EXPERIENCE_BASELINE/0C/after) at 125% | Source bindings and selected DM tools, not end-to-end verification | [Findings and deferred items](PLAYER_EXPERIENCE_BASELINE/0C/README.md) |
 | 1A / 1B | Pending | Pending | Pending | |
 | 2 | Pending | Pending | Pending | |
 | 3 | Pending | Pending | Pending | |

@@ -25,33 +25,46 @@ namespace DNDStrongholdApp.Forms
         private void InitializeComponents()
         {
             this.Text = $"Upgrade {_building.Name}";
-            this.Size = new Size(400, 300);
-            this.FormBorderStyle = FormBorderStyle.FixedDialog;
-            this.MaximizeBox = false;
-            this.MinimizeBox = false;
-            this.StartPosition = FormStartPosition.CenterParent;
+            DesktopLayout.Dialog(this, new Size(560, 540), new Size(460, 380));
 
             TableLayoutPanel layout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 3,
+                RowCount = 4,
                 Padding = new Padding(10)
+            };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+            var buildingDataForHeader = BuildingTypeService.GetInstance().GetBuildingData();
+            var headerInfo = buildingDataForHeader.buildings.Find(b => b.type == _building.TypeName);
+            int maxLevel = headerInfo?.maxLevel ?? _building.Level;
+            Label headerLabel = new Label
+            {
+                Text = $"{_building.TypeName}: Level {_building.Level} → {Math.Min(_building.Level + 1, maxLevel)} (max {maxLevel})",
+                AutoSize = true,
+                Margin = new Padding(0, 0, 0, 6)
             };
 
             // Costs section
             GroupBox costsGroup = new GroupBox
             {
-                Text = "Upgrade Costs",
+                Text = "Upgrade Costs (needed · in stock)",
                 Dock = DockStyle.Fill,
-                Height = 100
+                AutoSize = true
             };
 
             FlowLayoutPanel costsPanel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.TopDown,
-                AutoSize = true
+                WrapContents = false,
+                AutoSize = true,
+                Padding = new Padding(4)
             };
 
             var upgradeCosts = _building.CalculateUpgradeCosts();
@@ -62,9 +75,10 @@ namespace DNDStrongholdApp.Forms
 
                 Label costLabel = new Label
                 {
-                    Text = $"{cost.ResourceType}: {cost.Amount} ({resource?.Amount ?? 0})",
+                    Text = $"{cost.ResourceType}: {cost.Amount} needed · {resource?.Amount ?? 0} in stock",
                     ForeColor = hasEnough ? Color.Green : Color.Red,
-                    AutoSize = true
+                    AutoSize = true,
+                    Margin = new Padding(0, 2, 0, 2)
                 };
                 costsPanel.Controls.Add(costLabel);
             }
@@ -75,15 +89,16 @@ namespace DNDStrongholdApp.Forms
             GroupBox effectsGroup = new GroupBox
             {
                 Text = "Upgrade Effects",
-                Dock = DockStyle.Fill,
-                Height = 100
+                Dock = DockStyle.Fill
             };
 
             FlowLayoutPanel effectsPanel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.TopDown,
-                AutoSize = true
+                WrapContents = false,
+                AutoScroll = true,
+                Padding = new Padding(4)
             };
 
             // Get building info from BuildingData.json
@@ -245,34 +260,25 @@ namespace DNDStrongholdApp.Forms
             effectsGroup.Controls.Add(effectsPanel);
 
             // Buttons
-            FlowLayoutPanel buttonPanel = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.RightToLeft,
-                Height = 40
-            };
-
             Button cancelButton = new Button
             {
                 Text = "Cancel",
-                DialogResult = DialogResult.Cancel,
-                Width = 75
+                DialogResult = DialogResult.Cancel
             };
 
             _upgradeButton = new Button
             {
                 Text = "Upgrade",
-                DialogResult = DialogResult.OK,
-                Width = 75
+                DialogResult = DialogResult.OK
             };
 
-            buttonPanel.Controls.Add(cancelButton);
-            buttonPanel.Controls.Add(_upgradeButton);
+            var buttonPanel = DesktopLayout.Actions(cancelButton, _upgradeButton);
 
             // Add all sections to main layout
-            layout.Controls.Add(costsGroup, 0, 0);
-            layout.Controls.Add(effectsGroup, 0, 1);
-            layout.Controls.Add(buttonPanel, 0, 2);
+            layout.Controls.Add(headerLabel, 0, 0);
+            layout.Controls.Add(costsGroup, 0, 1);
+            layout.Controls.Add(effectsGroup, 0, 2);
+            layout.Controls.Add(buttonPanel, 0, 3);
 
             this.Controls.Add(layout);
             this.AcceptButton = _upgradeButton;

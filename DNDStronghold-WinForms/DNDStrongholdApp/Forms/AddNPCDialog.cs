@@ -55,11 +55,7 @@ namespace DNDStrongholdApp.Forms
         private void InitializeComponent()
         {
             this.Text = "Add New NPC";
-            this.Size = new Size(650, 700);
-            this.FormBorderStyle = FormBorderStyle.FixedDialog;
-            this.MaximizeBox = false;
-            this.MinimizeBox = false;
-            this.StartPosition = FormStartPosition.CenterParent;
+            DesktopLayout.Dialog(this, new Size(780, 820), new Size(650, 620));
 
             // Main layout
             TableLayoutPanel mainLayout = new TableLayoutPanel
@@ -74,8 +70,8 @@ namespace DNDStrongholdApp.Forms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Basic info
             mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Name row
             mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Level row
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 40F)); // Skills
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 40F)); // Bio
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 55F)); // Skills
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 45F)); // Bio
             mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Health state
             mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Buttons
 

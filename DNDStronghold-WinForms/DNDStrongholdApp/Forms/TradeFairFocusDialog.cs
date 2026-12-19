@@ -23,17 +23,25 @@ namespace DNDStrongholdApp.Forms
         private void InitializeComponent()
         {
             this.Text = "Trade Fair focus";
-            this.Size = new Size(420, 360);
-            this.MinimumSize = new Size(380, 320);
-            this.StartPosition = FormStartPosition.CenterParent;
-            this.FormBorderStyle = FormBorderStyle.Sizable;
-            this.MinimizeBox = false;
+            DesktopLayout.Dialog(this, new Size(460, 400), new Size(400, 340));
+
+            var root = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 3,
+                Padding = new Padding(10)
+            };
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             var hint = new Label
             {
-                Dock = DockStyle.Top,
-                Height = 64,
-                Padding = new Padding(10, 8, 10, 0),
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                Margin = new Padding(0, 0, 0, 8),
                 Text = "Pick the good this fair is known for. You'll receive a small amount of it when the week ends. Iron from office level 2, Luxury from level 3."
             };
 
@@ -48,23 +56,17 @@ namespace DNDStrongholdApp.Forms
             _list.Columns.Add("Resource", 140);
             _list.Columns.Add("Typical take", 180);
             _list.DoubleClick += (_, _) => TryAccept();
+            DesktopLayout.Columns(_list, 1, 1);
 
-            var buttons = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Bottom,
-                FlowDirection = FlowDirection.RightToLeft,
-                Height = 48,
-                Padding = new Padding(8)
-            };
-            var ok = new Button { Text = "Use this focus", Size = new Size(130, 32) };
-            var cancel = new Button { Text = "Cancel", Size = new Size(90, 32), DialogResult = DialogResult.Cancel };
+            var ok = new Button { Text = "Use this focus" };
+            var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel };
             ok.Click += (_, _) => TryAccept();
-            buttons.Controls.Add(ok);
-            buttons.Controls.Add(cancel);
+            var buttons = DesktopLayout.Actions(cancel, ok);
 
-            this.Controls.Add(_list);
-            this.Controls.Add(hint);
-            this.Controls.Add(buttons);
+            root.Controls.Add(hint, 0, 0);
+            root.Controls.Add(_list, 0, 1);
+            root.Controls.Add(buttons, 0, 2);
+            this.Controls.Add(root);
             this.AcceptButton = ok;
             this.CancelButton = cancel;
         }

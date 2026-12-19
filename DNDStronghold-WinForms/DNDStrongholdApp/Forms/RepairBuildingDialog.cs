@@ -23,11 +23,7 @@ namespace DNDStrongholdApp.Forms
         private void InitializeComponents()
         {
             this.Text = $"Repair {_building.Name}";
-            this.Size = new Size(400, 200);
-            this.FormBorderStyle = FormBorderStyle.FixedDialog;
-            this.MaximizeBox = false;
-            this.MinimizeBox = false;
-            this.StartPosition = FormStartPosition.CenterParent;
+            DesktopLayout.Dialog(this, new Size(500, 340), new Size(440, 280));
 
             TableLayoutPanel layout = new TableLayoutPanel
             {
@@ -36,28 +32,33 @@ namespace DNDStrongholdApp.Forms
                 RowCount = 3,
                 Padding = new Padding(10)
             };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             // Current condition
             Label conditionLabel = new Label
             {
                 Text = $"Current Condition: {_building.Condition}%",
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleLeft
+                AutoSize = true,
+                Margin = new Padding(0, 0, 0, 6)
             };
 
             // Costs section
             GroupBox costsGroup = new GroupBox
             {
-                Text = "Repair Costs",
-                Dock = DockStyle.Fill,
-                Height = 100
+                Text = "Repair Costs (needed · in stock)",
+                Dock = DockStyle.Fill
             };
 
             FlowLayoutPanel costsPanel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.TopDown,
-                AutoSize = true
+                WrapContents = false,
+                AutoScroll = true,
+                Padding = new Padding(4)
             };
 
             foreach (var cost in _building.RepairCost)
@@ -67,39 +68,29 @@ namespace DNDStrongholdApp.Forms
 
                 Label costLabel = new Label
                 {
-                    Text = $"{cost.ResourceType}: {cost.Amount} ({resource?.Amount ?? 0})",
+                    Text = $"{cost.ResourceType}: {cost.Amount} needed · {resource?.Amount ?? 0} in stock",
                     ForeColor = hasEnough ? Color.Green : Color.Red,
-                    AutoSize = true
+                    AutoSize = true,
+                    Margin = new Padding(0, 2, 0, 2)
                 };
                 costsPanel.Controls.Add(costLabel);
             }
 
             costsGroup.Controls.Add(costsPanel);
 
-            // Buttons
-            FlowLayoutPanel buttonPanel = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.RightToLeft,
-                Height = 40
-            };
-
             Button cancelButton = new Button
             {
                 Text = "Cancel",
-                DialogResult = DialogResult.Cancel,
-                Width = 75
+                DialogResult = DialogResult.Cancel
             };
 
             _repairButton = new Button
             {
                 Text = "Repair",
-                DialogResult = DialogResult.OK,
-                Width = 75
+                DialogResult = DialogResult.OK
             };
 
-            buttonPanel.Controls.Add(cancelButton);
-            buttonPanel.Controls.Add(_repairButton);
+            var buttonPanel = DesktopLayout.Actions(cancelButton, _repairButton);
 
             // Add all sections to main layout
             layout.Controls.Add(conditionLabel, 0, 0);

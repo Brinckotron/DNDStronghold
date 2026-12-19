@@ -22,9 +22,10 @@ public partial class MainDashboard
             RowCount = 3,
             Padding = new Padding(0)
         };
+        stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         stack.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
         stack.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-        stack.RowStyles.Add(new RowStyle(SizeType.Absolute, _gameStateService.DMMode ? 36F : 0F));
+        stack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         var rationingButton = new Button
         {
@@ -50,6 +51,7 @@ public partial class MainDashboard
         var moraleButton = new Button
         {
             Text = "Adjust morale",
+            AutoSize = true,
             Dock = DockStyle.Fill,
             Margin = new Padding(0, 4, 0, 0),
             Tag = "AdjustMoraleButton",
@@ -137,8 +139,13 @@ public partial class MainDashboard
 
         lines.Add("Use Manage Payroll to auto-unassign least-important workers first.");
 
+        var messageFont = new Font("Microsoft Sans Serif", 9);
+        int MeasureHeight(string text) => Math.Max(120,
+            TextRenderer.MeasureText(text, messageFont, new Size(480, int.MaxValue),
+                TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height + 24);
+
         string message = string.Join("\n", lines);
-        int messageHeight = Math.Max(180, message.Split('\n').Length * 18 + 40);
+        int messageHeight = MeasureHeight(message);
         var dialog = new Form
         {
             Text = "Upkeep Warning",
@@ -154,7 +161,7 @@ public partial class MainDashboard
             Text = message,
             Location = new Point(20, 16),
             Size = new Size(480, messageHeight),
-            Font = new Font("Microsoft Sans Serif", 9)
+            Font = messageFont
         };
 
         var manageButton = new Button
@@ -178,7 +185,7 @@ public partial class MainDashboard
                 $"unavoidable upkeep ({unavoidable}/week). Continuing will flag bankruptcy — " +
                 "one inhabitant abandons each week until coffers or income recover.");
             message = string.Join("\n", lines);
-            messageHeight = Math.Max(180, message.Split('\n').Length * 18 + 40);
+            messageHeight = MeasureHeight(message);
             dialog.Size = new Size(540, messageHeight + 120);
             messageLabel.Text = message;
             messageLabel.Size = new Size(480, messageHeight);
@@ -359,8 +366,11 @@ public partial class MainDashboard
                      $"Please manage your food rations immediately.";
         }
 
-        // Calculate dialog size based on message content
-        int messageHeight = Math.Max(180, message.Split('\n').Length * 20 + 80);
+        // Calculate dialog size based on the wrapped message content
+        var messageFont = new Font("Microsoft Sans Serif", 9);
+        int messageHeight = Math.Max(120,
+            TextRenderer.MeasureText(message, messageFont, new Size(440, int.MaxValue),
+                TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height + 40);
         int dialogHeight = Math.Max(320, messageHeight + 120);
 
         // Create simple dialog with one button
@@ -379,7 +389,7 @@ public partial class MainDashboard
             Text = message,
             Location = new Point(20, 20),
             Size = new Size(440, messageHeight),
-            Font = new Font("Microsoft Sans Serif", 9)
+            Font = messageFont
         };
 
         var manageRationsButton = new Button()

@@ -22,24 +22,33 @@ namespace DNDStrongholdApp.Forms
             _types = catalog.GetAvailableBuildingTypesExcludingCentral();
 
             Text = "Available Buildings";
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            MinimizeBox = false;
-            StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(420, 520);
+            DesktopLayout.Dialog(this, new Size(460, 560), new Size(420, 440));
+
+            var root = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 3,
+                Padding = new Padding(10)
+            };
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             var intro = new Label
             {
                 Text = "Checked buildings can be raised here. The Keep is always available. A building already standing stays even if you uncheck it.",
-                Location = new Point(16, 12),
-                Size = new Size(388, 48)
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                Margin = new Padding(0, 0, 0, 8)
             };
 
             _list = new CheckedListBox
             {
-                Location = new Point(16, 64),
-                Size = new Size(388, 380),
-                CheckOnClick = true
+                Dock = DockStyle.Fill,
+                CheckOnClick = true,
+                IntegralHeight = false
             };
 
             bool offerAll = stronghold.AvailableBuildingTypes == null;
@@ -51,22 +60,30 @@ namespace DNDStrongholdApp.Forms
                 _list.Items.Add(label, offered);
             }
 
-            var allButton = new Button { Text = "All", Location = new Point(16, 456), Width = 72 };
-            var noneButton = new Button { Text = "None", Location = new Point(96, 456), Width = 72 };
-            var okButton = new Button { Text = "OK", Location = new Point(236, 456), Width = 80, DialogResult = DialogResult.OK };
-            var cancelButton = new Button { Text = "Cancel", Location = new Point(324, 456), Width = 80, DialogResult = DialogResult.Cancel };
+            var bar = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, AutoSize = true };
+            bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var leftBar = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
+
+            var allButton = new Button { Text = "All", AutoSize = true };
+            var noneButton = new Button { Text = "None", AutoSize = true };
+            var okButton = new Button { Text = "OK", AutoSize = true, DialogResult = DialogResult.OK };
+            var cancelButton = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
 
             allButton.Click += (_, _) => SetAll(true);
             noneButton.Click += (_, _) => SetAll(false);
+            leftBar.Controls.AddRange(new Control[] { allButton, noneButton });
+            bar.Controls.Add(leftBar, 0, 0);
+            var rightBar = DesktopLayout.Actions(cancelButton, okButton);
+            rightBar.WrapContents = false;
+            bar.Controls.Add(rightBar, 1, 0);
             AcceptButton = okButton;
             CancelButton = cancelButton;
 
-            Controls.Add(intro);
-            Controls.Add(_list);
-            Controls.Add(allButton);
-            Controls.Add(noneButton);
-            Controls.Add(okButton);
-            Controls.Add(cancelButton);
+            root.Controls.Add(intro, 0, 0);
+            root.Controls.Add(_list, 0, 1);
+            root.Controls.Add(bar, 0, 2);
+            Controls.Add(root);
         }
 
         private void SetAll(bool check)

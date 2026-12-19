@@ -92,7 +92,7 @@ namespace DNDStrongholdApp.Forms
             var effectsBox = new GroupBox { Text = "Timed effects", Dock = DockStyle.Fill, Padding = new Padding(8) };
             var effectsLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
             effectsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            effectsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+            effectsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
             _effects = new ListView
             {
                 Dock = DockStyle.Fill,

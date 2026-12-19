@@ -46,11 +46,7 @@ namespace DNDStrongholdApp.Forms
             _npc = npc;
 
             Text = $"Edit NPC — {npc.Name}";
-            Size = new Size(940, 700);
-            StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            MinimizeBox = false;
+            DesktopLayout.Dialog(this, new Size(1100, 870), new Size(940, 700));
 
             BuildLayout();
             LoadFromNpc();
@@ -77,7 +73,8 @@ namespace DNDStrongholdApp.Forms
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
                 RowCount = 4,
-                Margin = new Padding(0, 0, 8, 0)
+                Margin = new Padding(0, 0, 8, 0),
+                AutoScroll = true
             };
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -96,7 +93,7 @@ namespace DNDStrongholdApp.Forms
                 Margin = new Padding(8, 0, 0, 0)
             };
             right.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            right.RowStyles.Add(new RowStyle(SizeType.Absolute, 210F));
             right.Controls.Add(BuildSkillsGroup(), 0, 0);
             right.Controls.Add(BuildTraitsGroup(), 0, 1);
 
@@ -158,7 +155,7 @@ namespace DNDStrongholdApp.Forms
             {
                 Text = "Hero survives raids more often and may act once per raid. Magic Assist requires Spellcaster.",
                 AutoSize = false,
-                Height = 18,
+                Height = 32,
                 Dock = DockStyle.Bottom,
                 ForeColor = Color.DimGray
             };
@@ -194,7 +191,7 @@ namespace DNDStrongholdApp.Forms
             _states = new CheckedListBox
             {
                 Dock = DockStyle.Fill,
-                Height = 62,
+                Height = 100,
                 CheckOnClick = true,
                 IntegralHeight = false
             };
@@ -305,7 +302,7 @@ namespace DNDStrongholdApp.Forms
                 ColumnCount = 1,
                 RowCount = 2
             };
-            host.RowStyles.Add(new RowStyle(SizeType.Absolute, 112));
+            host.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             host.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             _traits = new CheckedListBox
@@ -331,7 +328,17 @@ namespace DNDStrongholdApp.Forms
             host.Controls.Add(_traits, 0, 0);
             host.Controls.Add(_traitHint, 0, 1);
 
-            return Wrap("Traits", host);
+            // Not Wrap(): an AutoSize GroupBox shrinks to its caption when the
+            // content isn't self-measuring, which hid the whole checklist.
+            var box = new GroupBox
+            {
+                Text = "Traits",
+                Dock = DockStyle.Fill,
+                Padding = new Padding(6),
+                Margin = new Padding(0, 0, 0, 8)
+            };
+            box.Controls.Add(host);
+            return box;
         }
 
         private Panel BuildButtonRow()

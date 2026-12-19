@@ -663,44 +663,62 @@ namespace DNDStrongholdApp
         public ComboBoxDialog(string title, string prompt, string[] items)
         {
             this.Text = title;
-            this.Size = new Size(300, 150);
+            this.Size = new Size(420, 190);
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
             this.ShowInTaskbar = false;
-            
-            Label promptLabel = new Label();
-            promptLabel.Text = prompt;
-            promptLabel.Location = new Point(10, 10);
-            promptLabel.Size = new Size(280, 20);
-            
-            _comboBox = new ComboBox();
-            _comboBox.Location = new Point(10, 40);
-            _comboBox.Size = new Size(280, 20);
-            _comboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+
+            var layout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 4,
+                Padding = new Padding(12)
+            };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+            var promptLabel = new Label
+            {
+                Text = prompt,
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                Margin = new Padding(0, 0, 0, 8)
+            };
+
+            _comboBox = new ComboBox
+            {
+                Dock = DockStyle.Fill,
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Margin = new Padding(0, 0, 0, 8)
+            };
             _comboBox.Items.AddRange(items);
             if (items.Length > 0)
                 _comboBox.SelectedIndex = 0;
-            
-            Button okButton = new Button();
-            okButton.Text = "OK";
-            okButton.DialogResult = DialogResult.OK;
-            okButton.Location = new Point(130, 80);
-            okButton.Size = new Size(75, 23);
+
+            var okButton = new Button
+            {
+                Text = "OK",
+                DialogResult = DialogResult.OK
+            };
             okButton.Click += (s, e) => SelectedValue = _comboBox.SelectedItem.ToString();
-            
-            Button cancelButton = new Button();
-            cancelButton.Text = "Cancel";
-            cancelButton.DialogResult = DialogResult.Cancel;
-            cancelButton.Location = new Point(215, 80);
-            cancelButton.Size = new Size(75, 23);
-            
-            this.Controls.Add(promptLabel);
-            this.Controls.Add(_comboBox);
-            this.Controls.Add(okButton);
-            this.Controls.Add(cancelButton);
-            
+
+            var cancelButton = new Button
+            {
+                Text = "Cancel",
+                DialogResult = DialogResult.Cancel
+            };
+
+            layout.Controls.Add(promptLabel, 0, 0);
+            layout.Controls.Add(_comboBox, 0, 1);
+            layout.Controls.Add(DesktopLayout.Actions(cancelButton, okButton), 0, 3);
+
+            this.Controls.Add(layout);
             this.AcceptButton = okButton;
             this.CancelButton = cancelButton;
         }
@@ -715,42 +733,61 @@ namespace DNDStrongholdApp
         public NumericInputDialog(string title, string prompt, int min, int max, int defaultValue)
         {
             this.Text = title;
-            this.Size = new Size(400, 180);
+            this.Size = new Size(420, 190);
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
             this.ShowInTaskbar = false;
-            
-            Label promptLabel = new Label();
-            promptLabel.Text = prompt;
-            promptLabel.Location = new Point(60, 20);
-            promptLabel.Size = new Size(280, 20);
-            
-            _numericUpDown = new NumericUpDown();
-            _numericUpDown.Location = new Point(60, 50);
-            _numericUpDown.Size = new Size(280, 20);
-            _numericUpDown.Minimum = min;
-            _numericUpDown.Maximum = max;
-            _numericUpDown.Value = defaultValue;
-            
-            Button okButton = new Button();
-            okButton.Text = "OK";
-            okButton.DialogResult = DialogResult.OK;
-            okButton.Location = new Point(180, 100);
-            okButton.Size = new Size(75, 23);
-            
-            Button cancelButton = new Button();
-            cancelButton.Text = "Cancel";
-            cancelButton.DialogResult = DialogResult.Cancel;
-            cancelButton.Location = new Point(265, 100);
-            cancelButton.Size = new Size(75, 23);
-            
-            this.Controls.Add(promptLabel);
-            this.Controls.Add(_numericUpDown);
-            this.Controls.Add(okButton);
-            this.Controls.Add(cancelButton);
-            
+
+            var layout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 4,
+                Padding = new Padding(12)
+            };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+            var promptLabel = new Label
+            {
+                Text = prompt,
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                Margin = new Padding(0, 0, 0, 8)
+            };
+
+            _numericUpDown = new NumericUpDown
+            {
+                Dock = DockStyle.Left,
+                Width = 120,
+                Minimum = min,
+                Maximum = max,
+                Value = defaultValue,
+                Margin = new Padding(0, 0, 0, 8)
+            };
+
+            var okButton = new Button
+            {
+                Text = "OK",
+                DialogResult = DialogResult.OK
+            };
+
+            var cancelButton = new Button
+            {
+                Text = "Cancel",
+                DialogResult = DialogResult.Cancel
+            };
+
+            layout.Controls.Add(promptLabel, 0, 0);
+            layout.Controls.Add(_numericUpDown, 0, 1);
+            layout.Controls.Add(DesktopLayout.Actions(cancelButton, okButton), 0, 3);
+
+            this.Controls.Add(layout);
             this.AcceptButton = okButton;
             this.CancelButton = cancelButton;
         }
