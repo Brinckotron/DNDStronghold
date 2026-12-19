@@ -46,18 +46,15 @@ namespace DNDStrongholdApp.Forms
         private void InitializeComponent()
         {
             this.Text = $"Cargo for {_route.Name}";
-            this.Size = new Size(920, 560);
-            this.MinimumSize = new Size(780, 440);
-            this.StartPosition = FormStartPosition.CenterParent;
-            this.FormBorderStyle = FormBorderStyle.Sizable;
-            this.MinimizeBox = false;
+            DesktopLayout.Dialog(this, new Size(1100, 700), new Size(950, 600));
 
             string demand = TradeService.FormatDemand(_route, _stronghold);
             string specialty = _route.Specialty.Count == 0 ? "—" : string.Join(", ", _route.Specialty);
             var header = new Label
             {
-                Dock = DockStyle.Top,
-                Height = 72,
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                UseMnemonic = false,
                 Padding = new Padding(12, 8, 12, 4),
                 Text =
                     $"{_route.Name}  ·  {_route.SettlementType}  ·  {_route.DistanceWeeks} week trip\n" +
@@ -65,24 +62,12 @@ namespace DNDStrongholdApp.Forms
                     $"Specialty (cheap to buy): {specialty}"
             };
 
-            var buttons = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Bottom,
-                FlowDirection = FlowDirection.RightToLeft,
-                Height = 48,
-                Padding = new Padding(8)
-            };
             _sendButton = new Button { Text = "Send caravan", Size = new Size(130, 32) };
             var cancel = new Button { Text = "Cancel", Size = new Size(90, 32), DialogResult = DialogResult.Cancel };
             _sendButton.Click += Send_Click;
-            buttons.Controls.Add(_sendButton);
-            buttons.Controls.Add(cancel);
-
-            var summary = new Panel { Dock = DockStyle.Bottom, Height = 52, Padding = new Padding(12, 4, 12, 4) };
-            _valueLabel = new Label { Location = new Point(12, 4), Size = new Size(880, 18), Text = "Outbound value: —" };
-            _expectedLabel = new Label { Location = new Point(12, 24), Size = new Size(880, 20), Text = "Bring back: —" };
-            summary.Controls.Add(_valueLabel);
-            summary.Controls.Add(_expectedLabel);
+            var buttons = DesktopLayout.Actions(_sendButton, cancel);
+            _valueLabel = new Label { AutoSize = true, Margin = new Padding(12, 4, 12, 0) };
+            _expectedLabel = new Label { AutoSize = true, Margin = new Padding(12, 0, 12, 4) };
 
             _grid = new DataGridView
             {
@@ -91,6 +76,8 @@ namespace DNDStrongholdApp.Forms
                 AllowUserToDeleteRows = false,
                 RowHeadersVisible = false,
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
                 SelectionMode = DataGridViewSelectionMode.CellSelect
             };
             _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Resource", HeaderText = "Resource", ReadOnly = true, FillWeight = 90 });
@@ -101,14 +88,24 @@ namespace DNDStrongholdApp.Forms
             _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "ForSale", HeaderText = "For sale", ReadOnly = true, FillWeight = 70 });
             _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "BringBack", HeaderText = "Bring back", FillWeight = 80 });
             _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Notes", HeaderText = "Notes", ReadOnly = true, FillWeight = 110 });
+            _grid.Columns["Notes"]!.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             _grid.DataError += (_, e) => { e.ThrowException = false; };
             _grid.CellValueChanged += Grid_CellValueChanged;
             _grid.CellEndEdit += (_, _) => Recalculate();
 
-            this.Controls.Add(_grid);
-            this.Controls.Add(summary);
-            this.Controls.Add(header);
-            this.Controls.Add(buttons);
+            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5 };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.Controls.Add(header, 0, 0);
+            layout.Controls.Add(_grid, 0, 1);
+            layout.Controls.Add(_valueLabel, 0, 2);
+            layout.Controls.Add(_expectedLabel, 0, 3);
+            layout.Controls.Add(buttons, 0, 4);
+            Controls.Add(layout);
             this.AcceptButton = _sendButton;
             this.CancelButton = cancel;
         }

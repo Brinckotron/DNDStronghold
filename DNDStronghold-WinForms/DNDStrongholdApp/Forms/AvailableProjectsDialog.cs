@@ -71,23 +71,20 @@ namespace DNDStrongholdApp.Forms
         private void InitializeComponent()
         {
             this.Text = $"Available Projects - {_building.Name}";
-            this.Size = new Size(980, 860);
-            this.FormBorderStyle = FormBorderStyle.Sizable;
-            this.MinimizeBox = false;
-            this.StartPosition = FormStartPosition.CenterParent;
-            this.MinimumSize = new Size(860, 720);
+            DesktopLayout.Dialog(this, new Size(1150, 850), new Size(950, 700));
 
             var mainLayout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 4,
+                ColumnCount = 2,
+                RowCount = 3,
                 Padding = new Padding(10)
             };
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 36F));
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 90F));
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 64F));
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
+            mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 64F));
+            mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 36F));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 37F));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 63F));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             var projectsGroup = new GroupBox { Text = "Available Projects", Dock = DockStyle.Fill, Padding = new Padding(8) };
             _projectsListView = new ListView
@@ -102,51 +99,53 @@ namespace DNDStrongholdApp.Forms
             _projectsListView.Columns.Add("Duration", 90);
             _projectsListView.Columns.Add("Cost", 180);
             _projectsListView.Columns.Add("Roll", 80);
+            DesktopLayout.Columns(_projectsListView, 33, 25, 27, 15);
             _projectsListView.SelectedIndexChanged += (_, _) => RefreshSetup();
             projectsGroup.Controls.Add(_projectsListView);
 
             var detailsGroup = new GroupBox { Text = "Details", Dock = DockStyle.Fill, Padding = new Padding(8) };
             var detailsLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+            detailsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             _descriptionTextBox = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };
-            _durationLabel = new Label { Text = "Duration:", Dock = DockStyle.Fill, Height = 18 };
-            _costsLabel = new Label { Text = "Cost:", Dock = DockStyle.Fill, Height = 18 };
+            _durationLabel = new Label { Text = "Duration:", AutoSize = true, Dock = DockStyle.Fill };
+            _costsLabel = new Label { Text = "Cost:", AutoSize = true, Dock = DockStyle.Fill };
             detailsLayout.Controls.Add(_descriptionTextBox, 0, 0);
             detailsLayout.Controls.Add(_durationLabel, 0, 1);
             detailsLayout.Controls.Add(_costsLabel, 0, 2);
             detailsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            detailsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
-            detailsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
+            detailsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            detailsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             detailsGroup.Controls.Add(detailsLayout);
 
             _setupPanel = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             BuildSetupControls();
 
-            var buttonPanel = new Panel { Dock = DockStyle.Fill };
+            var buttonPanel = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3 };
+            buttonPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            buttonPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            buttonPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             _repeatCheck = new CheckBox
             {
                 Text = "Repeat until cancelled",
                 AutoSize = true,
-                Location = new Point(12, 16),
+                Anchor = AnchorStyles.Left,
                 Visible = false
             };
             _beginProjectButton = new Button
             {
                 Text = "Begin Project",
-                Size = new Size(140, 35),
+                AutoSize = true,
+                Padding = new Padding(10, 4, 10, 4),
                 Anchor = AnchorStyles.Right | AnchorStyles.Top,
                 Enabled = false
             };
             _cancelButton = new Button
             {
                 Text = "Cancel",
-                Size = new Size(90, 35),
+                AutoSize = true,
+                Padding = new Padding(10, 4, 10, 4),
                 Anchor = AnchorStyles.Right | AnchorStyles.Top,
                 DialogResult = DialogResult.Cancel
-            };
-            buttonPanel.Resize += (_, _) =>
-            {
-                _beginProjectButton.Location = new Point(buttonPanel.Width - 250, 8);
-                _cancelButton.Location = new Point(buttonPanel.Width - 100, 8);
             };
             _beginProjectButton.Click += BeginProjectButton_Click;
             buttonPanel.Controls.Add(_repeatCheck);
@@ -154,9 +153,11 @@ namespace DNDStrongholdApp.Forms
             buttonPanel.Controls.Add(_cancelButton);
 
             mainLayout.Controls.Add(projectsGroup, 0, 0);
-            mainLayout.Controls.Add(detailsGroup, 0, 1);
-            mainLayout.Controls.Add(_setupPanel, 0, 2);
-            mainLayout.Controls.Add(buttonPanel, 0, 3);
+            mainLayout.Controls.Add(detailsGroup, 1, 0);
+            mainLayout.Controls.Add(_setupPanel, 0, 1);
+            mainLayout.SetColumnSpan(_setupPanel, 2);
+            mainLayout.Controls.Add(buttonPanel, 0, 2);
+            mainLayout.SetColumnSpan(buttonPanel, 2);
 
             this.Controls.Add(mainLayout);
             this.CancelButton = _cancelButton;
@@ -175,7 +176,7 @@ namespace DNDStrongholdApp.Forms
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42F));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58F));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             var workersGroup = new GroupBox { Text = "Workers (check at least one)", Dock = DockStyle.Fill, Padding = new Padding(6) };
             _workersListView = new ListView
@@ -189,19 +190,20 @@ namespace DNDStrongholdApp.Forms
             _workersListView.Columns.Add("Worker", 140);
             _workersListView.Columns.Add("Type", 90);
             _workersListView.Columns.Add("Skills", 180);
+            DesktopLayout.Columns(_workersListView, 38, 24, 38);
             _workersListView.ItemChecked += (_, _) => UpdateLiveFields();
             workersGroup.Controls.Add(_workersListView);
 
-            var extras = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5 };
-            extras.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
-            extras.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
-            extras.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+            var extras = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
+            extras.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            extras.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            extras.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            extras.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             extras.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            extras.RowStyles.Add(new RowStyle(SizeType.Absolute, 0F));
 
             _bonusLabel = new Label { Text = "Bonus: +0", AutoSize = true, Dock = DockStyle.Fill };
 
-            var difficultyRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+            var difficultyRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
             difficultyRow.Controls.Add(new Label { Text = "Difficulty:", AutoSize = true, Padding = new Padding(0, 6, 8, 0) });
             _difficultyCombo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
             foreach (DifficultyTier tier in Enum.GetValues<DifficultyTier>())
@@ -210,7 +212,7 @@ namespace DNDStrongholdApp.Forms
             _difficultyCombo.SelectedIndexChanged += (_, _) => UpdateLiveFields();
             difficultyRow.Controls.Add(_difficultyCombo);
 
-            var commissionRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+            var commissionRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
             commissionRow.Controls.Add(new Label { Text = "Commission:", AutoSize = true, Padding = new Padding(0, 6, 8, 0) });
             _commissionBox = new TextBox { Width = 220 };
             commissionRow.Controls.Add(_commissionBox);
@@ -231,7 +233,7 @@ namespace DNDStrongholdApp.Forms
             extras.Controls.Add(commissionRow, 0, 2);
             extras.Controls.Add(optionsHost, 0, 3);
 
-            _hintLabel = new Label { Dock = DockStyle.Fill, ForeColor = Color.DimGray, Text = "" };
+            _hintLabel = new Label { Dock = DockStyle.Fill, AutoSize = true, ForeColor = Color.DimGray, Text = "" };
 
             layout.Controls.Add(workersGroup, 0, 0);
             layout.SetRowSpan(workersGroup, 2);
@@ -272,8 +274,9 @@ namespace DNDStrongholdApp.Forms
                 ColumnCount = 1,
                 RowCount = 2
             };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             _routeList = new ListView
             {
@@ -286,10 +289,12 @@ namespace DNDStrongholdApp.Forms
             _routeList.Columns.Add("Route", 140);
             _routeList.Columns.Add("Weeks", 60);
             _routeList.Columns.Add("Status", 140);
+            DesktopLayout.Columns(_routeList, 46, 18, 36);
             _routeList.SelectedIndexChanged += (_, _) => UpdateLiveFields();
 
             var hint = new Label
             {
+                AutoSize = true,
                 Dock = DockStyle.Fill,
                 Text = "Begin Project opens a cargo dialog for the selected route: rates, what you send, and what to bring back."
             };
@@ -415,6 +420,8 @@ namespace DNDStrongholdApp.Forms
             _descriptionTextBox.Text = project.Description;
             _difficultyCombo.Enabled = project.RequiresDifficulty;
             _commissionBox.Enabled = project.RequiresCommission || project.OutcomeType != ProjectOutcomeType.InApp;
+            _difficultyCombo.Parent!.Visible = _difficultyCombo.Enabled;
+            _commissionBox.Parent!.Visible = _commissionBox.Enabled;
 
             bool isEstablish = string.Equals(project.Name, "Establish Trade Route", StringComparison.OrdinalIgnoreCase);
             bool isMission = string.Equals(project.Name, "Trade Mission", StringComparison.OrdinalIgnoreCase);

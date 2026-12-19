@@ -139,16 +139,10 @@ public partial class MainDashboard
         var manageEventsButton = FindControl<Button>(_tabControl.TabPages[4], "ManageMarketEventsButton");
         if (manageEventsButton != null)
             manageEventsButton.Visible = _gameStateService.DMMode;
-        var eventsLayout = FindControl<TableLayoutPanel>(_tabControl.TabPages[4], "TradeEventsLayout");
-        if (eventsLayout != null && eventsLayout.RowStyles.Count >= 2)
-            eventsLayout.RowStyles[1].Height = _gameStateService.DMMode ? 40F : 0F;
 
         var moraleButton = FindControl<Button>(_tabControl.TabPages[0], "AdjustMoraleButton");
         if (moraleButton != null)
             moraleButton.Visible = _gameStateService.DMMode;
-        var manageStack = FindControl<TableLayoutPanel>(_tabControl.TabPages[0], "StrongholdManageStack");
-        if (manageStack != null && manageStack.RowStyles.Count >= 3)
-            manageStack.RowStyles[2].Height = _gameStateService.DMMode ? 36F : 0F;
 
         UpdateDMToolMenuVisibility();
         if (!string.IsNullOrEmpty(_selectedJournalEntryId))

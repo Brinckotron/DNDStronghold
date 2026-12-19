@@ -123,8 +123,8 @@ public partial class MainDashboard
         detailsLayout.Dock = DockStyle.Fill;
         detailsLayout.ColumnCount = 2;
         detailsLayout.RowCount = 9;
-        detailsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35F));
-        detailsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 65F));
+        detailsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        detailsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         detailsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Name
         detailsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Type
         detailsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Level
@@ -132,8 +132,8 @@ public partial class MainDashboard
         detailsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Assignment
         detailsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Magic
         detailsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Traits
-        detailsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F)); // Skills ListView (reduced to 50%)
-        detailsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F)); // Bio section (new 50%)
+        detailsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 60F)); // Skills
+        detailsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 40F)); // Bio
         
         // Labels for details
         Label nameLabel = new Label { Text = "Name:", TextAlign = ContentAlignment.MiddleRight, AutoSize = true, Margin = new Padding(0, 5, 5, 5) };
@@ -174,16 +174,7 @@ public partial class MainDashboard
         skillsListView.Columns.Add("Level", 50);
         skillsListView.Columns.Add("XP", 80);
         
-        // Dynamic column widths for skills (50%, 20%, 30%)
-        void ResizeSkillsColumns(object s, EventArgs e)
-        {
-            int totalWidth = skillsListView.ClientSize.Width;
-            skillsListView.Columns[0].Width = (int)(totalWidth * 0.50);
-            skillsListView.Columns[1].Width = (int)(totalWidth * 0.20);
-            skillsListView.Columns[2].Width = (int)(totalWidth * 0.30);
-        }
-        skillsListView.Resize += ResizeSkillsColumns;
-        ResizeSkillsColumns(null, null);
+        DesktopLayout.Columns(skillsListView, 50, 20, 30);
         
         // Bio section
         Label bioLabel = new Label { Text = "Bio:", TextAlign = ContentAlignment.TopRight, AutoSize = true, Margin = new Padding(0, 5, 5, 5) };

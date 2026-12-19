@@ -24,8 +24,7 @@ public partial class MainDashboard
             Padding = new Padding(10),
             BackColor = SystemColors.Control
         };
-        mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58.5F));
-        mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 41.5F));
+        DesktopLayout.Split(mainLayout, 55, 50, 40);
 
         // Left side panel (contains ListView and Add button)
         TableLayoutPanel leftPanel = new TableLayoutPanel
@@ -36,7 +35,7 @@ public partial class MainDashboard
             Margin = new Padding(0)
         };
         leftPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F)); // ListView takes all available space
-        leftPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F)); // Fixed height for button
+        leftPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         // Create and configure ListView
         ListView buildingsListView = new ListView
@@ -50,6 +49,9 @@ public partial class MainDashboard
         };
         buildingsListView.SelectedIndexChanged += BuildingsListView_SelectedIndexChanged;
         buildingsListView.ColumnClick += BuildingsListView_ColumnClick;
+        buildingsListView.OwnerDraw = true;
+        buildingsListView.DrawColumnHeader += (_, e) => e.DrawDefault = true;
+        buildingsListView.DrawSubItem += DrawBuildingCell;
 
         // Add columns
         buildingsListView.Columns.Add("Name", 150);
@@ -58,6 +60,7 @@ public partial class MainDashboard
         buildingsListView.Columns.Add("State", 210);
         buildingsListView.Columns.Add("Condition", 80);
         buildingsListView.Columns.Add("Level", 60);
+        DesktopLayout.Columns(buildingsListView, 21, 16, 14, 29, 12, 8);
 
         // Add items for each building
         foreach (var building in _stronghold.Buildings)
@@ -74,7 +77,7 @@ public partial class MainDashboard
             }
             item.SubItems.Add(workerText);
             
-            item.SubItems.Add(FormatBuildingState(building));
+            AddBuildingStateCell(item, building);
             item.SubItems.Add($"{building.Condition}%");
             item.SubItems.Add(building.Level.ToString());
             item.Tag = building.Id;
@@ -100,8 +103,8 @@ public partial class MainDashboard
         Button addBuildingButton = new Button
         {
             Text = "Add New Building",
-            Height = 30,
-            Width = 120,
+            AutoSize = true,
+            Padding = new Padding(12, 4, 12, 4),
             Margin = new Padding(0, 8, 0, 0),
             Anchor = AnchorStyles.Left
         };
@@ -136,28 +139,29 @@ public partial class MainDashboard
         {
             Text = "Basic Information",
             Dock = DockStyle.Top,
-            Height = 265,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Padding = new Padding(10),
             Margin = new Padding(0, 0, 0, 10)
         };
 
         TableLayoutPanel basicInfoLayout = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill,
+            Dock = DockStyle.Top,
+            AutoSize = true,
             ColumnCount = 3,
             RowCount = 7,
             Padding = new Padding(5)
         };
 
         // Set column styles
-        basicInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30F));  // Labels
-        basicInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));  // Values
-        basicInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20F));  // Buttons
+        basicInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        basicInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        basicInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
-        // Add rows with equal height
         for (int i = 0; i < 7; i++)
         {
-            basicInfoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F / 7F));
+            basicInfoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         }
 
         // Name row
@@ -223,8 +227,12 @@ public partial class MainDashboard
         basicInfoLayout.Controls.Add(magicAssistValue, 1, 6);
         basicInfoLayout.Controls.Add(magicAssistButton, 2, 6);
 
+        foreach (Control control in basicInfoLayout.Controls)
+        {
+            control.AutoSize = true;
+            if (control is Label) control.Margin = new Padding(3, 6, 3, 6);
+        }
         basicInfoGroup.Controls.Add(basicInfoLayout);
-        sectionsPanel.Controls.Add(basicInfoGroup, 0, 0);
 
         // Production Section
         GroupBox productionGroup = new GroupBox
@@ -236,25 +244,7 @@ public partial class MainDashboard
             Margin = new Padding(0, 0, 0, 10)
         };
 
-        // Create a header panel for the title and collapse button
-        Panel headerPanel = new Panel
-        {
-            Dock = DockStyle.Top,
-            Height = 35, // Increased from 30 to fully show the button
-            Padding = new Padding(0)
-        };
-
-        // Add production summary label
-        Label productionSummaryLabel = new Label
-        {
-            AutoSize = false,
-            Height = 24,
-            Width = headerPanel.Width - 40, // Leave space for the button
-            TextAlign = ContentAlignment.MiddleLeft,
-            Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
-            Tag = "ProductionSummaryLabel"
-        };
-        headerPanel.Resize += (s, e) => productionSummaryLabel.Width = headerPanel.Width - 40;
+        var productionSummaryLabel = new Label { Tag = "ProductionSummaryLabel" };
 
         // Add collapse/expand button
         Button collapseButton = new Button
@@ -267,8 +257,6 @@ public partial class MainDashboard
             Tag = "ProductionCollapseButton",
             Anchor = AnchorStyles.Right | AnchorStyles.Top
         };
-        collapseButton.Location = new Point(headerPanel.Width - collapseButton.Width - 10, 5); // Added vertical offset
-        headerPanel.Resize += (s, e) => collapseButton.Location = new Point(headerPanel.Width - collapseButton.Width - 10, 5);
 
         // Create collapsible content panel
         Panel contentPanel = new Panel
@@ -294,18 +282,7 @@ public partial class MainDashboard
         productionListView.Columns.Add("Base", 60);
         productionListView.Columns.Add("Bonus", 250);
 
-        // Dynamic column widths (20%, 20%, 10%, 10%, 40%)
-        void ResizeProductionColumns(object s, EventArgs e)
-        {
-            int totalWidth = productionListView.ClientSize.Width;
-            productionListView.Columns[0].Width = (int)(totalWidth * 0.17);
-            productionListView.Columns[1].Width = (int)(totalWidth * 0.30);
-            productionListView.Columns[2].Width = (int)(totalWidth * 0.11);
-            productionListView.Columns[3].Width = (int)(totalWidth * 0.10);
-            productionListView.Columns[4].Width = (int)(totalWidth * 0.70);
-        }
-        productionListView.Resize += ResizeProductionColumns;
-        ResizeProductionColumns(null, null);
+        DesktopLayout.Columns(productionListView, 20, 28, 13, 12, 27);
 
         // Add double-click handler for resource and worker navigation
         productionListView.DoubleClick += (s, e) =>
@@ -385,38 +362,8 @@ public partial class MainDashboard
             }
         };
 
-        // Start collapsed
-        contentPanel.Visible = false;
-        productionGroup.Height = 70;
-        collapseButton.Text = "▶";
-
-        collapseButton.Click += (s, e) =>
-        {
-            Button btn = (Button)s;
-            if (contentPanel.Visible)
-            {
-                contentPanel.Visible = false;
-                productionGroup.Height = 70;
-                btn.Text = "▶";
-            }
-            else
-            {
-                contentPanel.Visible = true;
-                productionGroup.Height = 250;
-                btn.Text = "▼";
-            }
-        };
-
-        // Add controls to panels
         contentPanel.Controls.Add(productionListView);
-        headerPanel.Controls.Add(productionSummaryLabel);
-        headerPanel.Controls.Add(collapseButton);
-        productionGroup.Controls.Add(contentPanel);
-        productionGroup.Controls.Add(headerPanel);
-
-        // Add groups to sections panel in order
-        sectionsPanel.Controls.Add(basicInfoGroup, 0, 0);
-        sectionsPanel.Controls.Add(productionGroup, 0, 1);
+        ConfigureSection(productionGroup, contentPanel, productionSummaryLabel, collapseButton);
 
         // Add sections panel to right panel
         rightPanel.Controls.Add(sectionsPanel);
@@ -435,25 +382,7 @@ public partial class MainDashboard
             Margin = new Padding(0, 0, 0, 10)
         };
 
-        // Create a header panel for the title and collapse button
-        Panel upkeepHeaderPanel = new Panel
-        {
-            Dock = DockStyle.Top,
-            Height = 35,
-            Padding = new Padding(0)
-        };
-
-        // Add upkeep summary label
-        Label upkeepSummaryLabel = new Label
-        {
-            AutoSize = false,
-            Height = 24,
-            Width = upkeepHeaderPanel.Width - 40,
-            TextAlign = ContentAlignment.MiddleLeft,
-            Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
-            Tag = "UpkeepSummaryLabel"
-        };
-        upkeepHeaderPanel.Resize += (s, e) => upkeepSummaryLabel.Width = upkeepHeaderPanel.Width - 40;
+        var upkeepSummaryLabel = new Label { Tag = "UpkeepSummaryLabel" };
 
         // Add collapse/expand button
         Button upkeepCollapseButton = new Button
@@ -466,8 +395,6 @@ public partial class MainDashboard
             Tag = "UpkeepCollapseButton",
             Anchor = AnchorStyles.Right | AnchorStyles.Top
         };
-        upkeepCollapseButton.Location = new Point(upkeepHeaderPanel.Width - upkeepCollapseButton.Width - 10, 5);
-        upkeepHeaderPanel.Resize += (s, e) => upkeepCollapseButton.Location = new Point(upkeepHeaderPanel.Width - upkeepCollapseButton.Width - 10, 5);
 
         // Create collapsible content panel
         Panel upkeepContentPanel = new Panel
@@ -492,17 +419,7 @@ public partial class MainDashboard
         upkeepListView.Columns.Add("Amt", 70);
         upkeepListView.Columns.Add("Info", 250);
 
-        // Dynamic column widths
-        void ResizeUpkeepColumns(object s, EventArgs e)
-        {
-            int totalWidth = upkeepListView.ClientSize.Width;
-            upkeepListView.Columns[0].Width = (int)(totalWidth * 0.17);
-            upkeepListView.Columns[1].Width = (int)(totalWidth * 0.30);
-            upkeepListView.Columns[2].Width = (int)(totalWidth * 0.10);
-            upkeepListView.Columns[3].Width = (int)(totalWidth * 0.70);
-        }
-        upkeepListView.Resize += ResizeUpkeepColumns;
-        ResizeUpkeepColumns(null, null);
+        DesktopLayout.Columns(upkeepListView, 21, 31, 15, 33);
 
         // Add double-click handler for resource navigation
         upkeepListView.DoubleClick += (s, e) =>
@@ -540,33 +457,8 @@ public partial class MainDashboard
             }
         };
 
-        // Start collapsed
-        upkeepContentPanel.Visible = false;
-        upkeepGroup.Height = 70;
-
-        upkeepCollapseButton.Click += (s, e) =>
-        {
-            Button btn = (Button)s;
-            if (upkeepContentPanel.Visible)
-            {
-                upkeepContentPanel.Visible = false;
-                upkeepGroup.Height = 70;
-                btn.Text = "▶";
-            }
-            else
-            {
-                upkeepContentPanel.Visible = true;
-                upkeepGroup.Height = 250;
-                btn.Text = "▼";
-            }
-        };
-
-        // Add controls to panels
         upkeepContentPanel.Controls.Add(upkeepListView);
-        upkeepHeaderPanel.Controls.Add(upkeepSummaryLabel);
-        upkeepHeaderPanel.Controls.Add(upkeepCollapseButton);
-        upkeepGroup.Controls.Add(upkeepContentPanel);
-        upkeepGroup.Controls.Add(upkeepHeaderPanel);
+        ConfigureSection(upkeepGroup, upkeepContentPanel, upkeepSummaryLabel, upkeepCollapseButton);
 
         // Add groups to sections panel in order
         sectionsPanel.Controls.Add(basicInfoGroup, 0, 0);
@@ -583,25 +475,7 @@ public partial class MainDashboard
             Margin = new Padding(0, 0, 0, 10)
         };
 
-        // Create a header panel for the title and manage button
-        Panel workforceHeaderPanel = new Panel
-        {
-            Dock = DockStyle.Top,
-            Height = 50,
-            Padding = new Padding(0)
-        };
-
-        // Add workforce summary label
-        Label workforceSummaryLabel = new Label
-        {
-            AutoSize = false,
-            Height = 24,
-            Width = workforceHeaderPanel.Width - 200, // Leave space for both buttons
-            TextAlign = ContentAlignment.MiddleLeft,
-            Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
-            Tag = "WorkforceSummaryLabel"
-        };
-        workforceHeaderPanel.Resize += (s, e) => workforceSummaryLabel.Width = workforceHeaderPanel.Width - 200;
+        var workforceSummaryLabel = new Label { Tag = "WorkforceSummaryLabel" };
 
         // Add collapse/expand button
         Button workforceCollapseButton = new Button
@@ -614,8 +488,6 @@ public partial class MainDashboard
             Tag = "WorkforceCollapseButton",
             Anchor = AnchorStyles.Right | AnchorStyles.Top
         };
-        workforceCollapseButton.Location = new Point(workforceHeaderPanel.Width - workforceCollapseButton.Width - 10, 5);
-        workforceHeaderPanel.Resize += (s, e) => workforceCollapseButton.Location = new Point(workforceHeaderPanel.Width - workforceCollapseButton.Width - 10, 5);
 
 
         // Add manage crew button (for construction/repair/upgrade)
@@ -640,16 +512,6 @@ public partial class MainDashboard
             FlatStyle = FlatStyle.Flat,
             Tag = "WorkforceManageButton",
             Anchor = AnchorStyles.Right | AnchorStyles.Top
-        };
-        
-        // Position buttons: crew button first, then manage button, then collapse button
-        manageButton.Location = new Point(workforceHeaderPanel.Width - manageButton.Width - workforceCollapseButton.Width - 15, 5);
-        manageCrewButton.Location = new Point(workforceHeaderPanel.Width - manageCrewButton.Width - manageButton.Width - workforceCollapseButton.Width - 20, 5);
-        
-        workforceHeaderPanel.Resize += (s, e) => 
-        {
-            manageButton.Location = new Point(workforceHeaderPanel.Width - manageButton.Width - workforceCollapseButton.Width - 15, 5);
-            manageCrewButton.Location = new Point(workforceHeaderPanel.Width - manageCrewButton.Width - manageButton.Width - workforceCollapseButton.Width - 20, 5);
         };
         
         manageButton.Click += ManageWorkforce_Click;
@@ -677,17 +539,7 @@ public partial class MainDashboard
         workersListView.Columns.Add("Lvl", 50);   // 10%
         workersListView.Columns.Add("Skills", 300); // 70%
 
-        // Dynamic column widths
-        void ResizeWorkforceColumns(object s, EventArgs e)
-        {
-            int totalWidth = workersListView.ClientSize.Width;
-            workersListView.Columns[0].Width = (int)(totalWidth * 0.25);
-            workersListView.Columns[1].Width = (int)(totalWidth * 0.20);
-            workersListView.Columns[2].Width = (int)(totalWidth * 0.10);
-            workersListView.Columns[3].Width = (int)(totalWidth * 0.70);
-        }
-        workersListView.Resize += ResizeWorkforceColumns;
-        ResizeWorkforceColumns(null, null);
+        DesktopLayout.Columns(workersListView, 29, 20, 11, 40);
 
         // Add double-click handler for NPC navigation
         workersListView.DoubleClick += (s, e) =>
@@ -703,36 +555,8 @@ public partial class MainDashboard
             }
         };
 
-        // Start collapsed
-        workforceContentPanel.Visible = false;
-        workforceGroup.Height = 90;
-        workforceCollapseButton.Text = "▶";
-
-        workforceCollapseButton.Click += (s, e) =>
-        {
-            Button btn = (Button)s;
-            if (workforceContentPanel.Visible)
-            {
-                workforceContentPanel.Visible = false;
-                workforceGroup.Height = 90;
-                btn.Text = "▶";
-            }
-            else
-            {
-                workforceContentPanel.Visible = true;
-                workforceGroup.Height = 250;
-                btn.Text = "▼";
-            }
-        };
-
-        // Add controls to panels
         workforceContentPanel.Controls.Add(workersListView);
-        workforceHeaderPanel.Controls.Add(workforceSummaryLabel);
-        workforceHeaderPanel.Controls.Add(manageCrewButton);
-        workforceHeaderPanel.Controls.Add(manageButton);
-        workforceHeaderPanel.Controls.Add(workforceCollapseButton);
-        workforceGroup.Controls.Add(workforceContentPanel);
-        workforceGroup.Controls.Add(workforceHeaderPanel);
+        ConfigureSection(workforceGroup, workforceContentPanel, workforceSummaryLabel, workforceCollapseButton, manageCrewButton, manageButton);
 
         // Add workforce group to sections panel
         sectionsPanel.Controls.Add(workforceGroup, 0, 3);
@@ -747,25 +571,7 @@ public partial class MainDashboard
             Margin = new Padding(0, 0, 0, 10)
         };
 
-        // Create a header panel for the title and projects button
-        Panel projectsHeaderPanel = new Panel
-        {
-            Dock = DockStyle.Top,
-            Height = 50,
-            Padding = new Padding(0)
-        };
-
-        // Add projects summary label
-        Label projectsSummaryLabel = new Label
-        {
-            AutoSize = false,
-            Height = 24,
-            Width = projectsHeaderPanel.Width - 140, // Leave space for buttons
-            TextAlign = ContentAlignment.MiddleLeft,
-            Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
-            Tag = "ProjectsSummaryLabel"
-        };
-        projectsHeaderPanel.Resize += (s, e) => projectsSummaryLabel.Width = projectsHeaderPanel.Width - 140;
+        var projectsSummaryLabel = new Label { Tag = "ProjectsSummaryLabel" };
 
         // Add collapse/expand button
         Button projectsCollapseButton = new Button
@@ -778,8 +584,6 @@ public partial class MainDashboard
             Tag = "ProjectsCollapseButton",
             Anchor = AnchorStyles.Right | AnchorStyles.Top
         };
-        projectsCollapseButton.Location = new Point(projectsHeaderPanel.Width - projectsCollapseButton.Width - 10, 5);
-        projectsHeaderPanel.Resize += (s, e) => projectsCollapseButton.Location = new Point(projectsHeaderPanel.Width - projectsCollapseButton.Width - 10, 5);
 
         // Add Available Projects button
         Button availableProjectsButton = new Button
@@ -791,101 +595,96 @@ public partial class MainDashboard
             Tag = "AvailableProjectsButton",
             Anchor = AnchorStyles.Right | AnchorStyles.Top
         };
-        availableProjectsButton.Location = new Point(projectsHeaderPanel.Width - availableProjectsButton.Width - projectsCollapseButton.Width - 15, 5);
-        projectsHeaderPanel.Resize += (s, e) => availableProjectsButton.Location = new Point(projectsHeaderPanel.Width - availableProjectsButton.Width - projectsCollapseButton.Width - 15, 5);
         availableProjectsButton.Click += AvailableProjects_Click;
 
         // Create collapsible content panel
         Panel projectsContentPanel = new Panel
         {
-            Dock = DockStyle.Fill,
-            Height = 200
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink
         };
 
         // Create projects information panel
         TableLayoutPanel projectsInfoPanel = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill,
+            Dock = DockStyle.Top,
+            AutoSize = true,
             ColumnCount = 1,
             RowCount = 2,
             Padding = new Padding(5)
         };
-        projectsInfoPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 175F)); // Current project info
-        projectsInfoPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F)); // Project workers list
+        projectsInfoPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        projectsInfoPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, Math.Max(150, Font.Height * 7)));
 
         // Current project info panel
-        Panel currentProjectPanel = new Panel
+        var currentProjectPanel = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
+            AutoSize = true,
+            ColumnCount = 2,
+            Padding = new Padding(6),
             BorderStyle = BorderStyle.FixedSingle
         };
+        currentProjectPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        currentProjectPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
         Label currentProjectLabel = new Label
         {
             Text = "Current Project:",
             Font = new Font(Font, FontStyle.Bold),
-            Location = new Point(10, 10),
             AutoSize = true
         };
 
         Label projectNameLabel = new Label
         {
             Tag = "ProjectNameLabel",
-            Location = new Point(10, 35),
-            Size = new Size(250, 20),
             Text = "None"
         };
 
         Label projectTimeLabel = new Label
         {
             Tag = "ProjectTimeLabel",
-            Location = new Point(10, 60),
-            Size = new Size(250, 20),
             Text = "Time Remaining: N/A"
         };
 
         Label projectBonusLabel = new Label
         {
             Tag = "ProjectBonusLabel",
-            Location = new Point(10, 80),
-            Size = new Size(280, 20),
             Text = ""
         };
 
         Label projectCargoLabel = new Label
         {
             Tag = "ProjectCargoLabel",
-            Location = new Point(10, 100),
-            Size = new Size(280, 32),
             Text = ""
         };
 
         Label projectReturnLabel = new Label
         {
             Tag = "ProjectReturnLabel",
-            Location = new Point(10, 132),
-            Size = new Size(280, 32),
             Text = ""
         };
 
         Button cancelProjectButton = new Button
         {
             Text = "Cancel",
-            Size = new Size(80, 30),
-            Location = new Point(currentProjectPanel.Width - 90, 45),
+            AutoSize = true,
             Anchor = AnchorStyles.Right | AnchorStyles.Top,
             Tag = "CancelProjectButton",
             Visible = false
         };
         cancelProjectButton.Click += CancelProject_Click;
 
-        currentProjectPanel.Controls.Add(currentProjectLabel);
-        currentProjectPanel.Controls.Add(projectNameLabel);
-        currentProjectPanel.Controls.Add(projectTimeLabel);
-        currentProjectPanel.Controls.Add(projectBonusLabel);
-        currentProjectPanel.Controls.Add(projectCargoLabel);
-        currentProjectPanel.Controls.Add(projectReturnLabel);
-        currentProjectPanel.Controls.Add(cancelProjectButton);
+        var fields = new[] { currentProjectLabel, projectNameLabel, projectTimeLabel,
+            projectBonusLabel, projectCargoLabel, projectReturnLabel };
+        for (int i = 0; i < fields.Length; i++)
+        {
+            fields[i].AutoSize = true;
+            fields[i].UseMnemonic = false;
+            currentProjectPanel.Controls.Add(fields[i], 0, i);
+        }
+        currentProjectPanel.Controls.Add(cancelProjectButton, 1, 0);
+        currentProjectPanel.SetRowSpan(cancelProjectButton, fields.Length);
         projectsInfoPanel.Controls.Add(currentProjectPanel, 0, 0);
 
         // Project workers list view
@@ -904,17 +703,7 @@ public partial class MainDashboard
         projectWorkersListView.Columns.Add("Lvl", 50);
         projectWorkersListView.Columns.Add("Status", 150);
 
-        // Dynamic column widths for project workers
-        void ResizeProjectWorkersColumns(object s, EventArgs e)
-        {
-            int totalWidth = projectWorkersListView.ClientSize.Width;
-            projectWorkersListView.Columns[0].Width = (int)(totalWidth * 0.30);
-            projectWorkersListView.Columns[1].Width = (int)(totalWidth * 0.25);
-            projectWorkersListView.Columns[2].Width = (int)(totalWidth * 0.15);
-            projectWorkersListView.Columns[3].Width = (int)(totalWidth * 0.30);
-        }
-        projectWorkersListView.Resize += ResizeProjectWorkersColumns;
-        ResizeProjectWorkersColumns(null, null);
+        DesktopLayout.Columns(projectWorkersListView, 30, 25, 15, 30);
 
         // Add double-click handler for NPC navigation
         projectWorkersListView.DoubleClick += (s, e) =>
@@ -933,34 +722,7 @@ public partial class MainDashboard
         projectsInfoPanel.Controls.Add(projectWorkersListView, 0, 1);
         projectsContentPanel.Controls.Add(projectsInfoPanel);
 
-        // Start collapsed
-        projectsContentPanel.Visible = false;
-        projectsGroup.Height = 90;
-        projectsCollapseButton.Text = "▶";
-
-        projectsCollapseButton.Click += (s, e) =>
-        {
-            Button btn = (Button)s;
-            if (projectsContentPanel.Visible)
-            {
-                projectsContentPanel.Visible = false;
-                projectsGroup.Height = 90;
-                btn.Text = "▶";
-            }
-            else
-            {
-                projectsContentPanel.Visible = true;
-                projectsGroup.Height = 420;
-                btn.Text = "▼";
-            }
-        };
-
-        // Add controls to panels
-        projectsHeaderPanel.Controls.Add(projectsSummaryLabel);
-        projectsHeaderPanel.Controls.Add(availableProjectsButton);
-        projectsHeaderPanel.Controls.Add(projectsCollapseButton);
-        projectsGroup.Controls.Add(projectsContentPanel);
-        projectsGroup.Controls.Add(projectsHeaderPanel);
+        ConfigureSection(projectsGroup, projectsContentPanel, projectsSummaryLabel, projectsCollapseButton, availableProjectsButton);
 
         // Trade Office compact route list
         GroupBox tradeOfficeRoutesGroup = new GroupBox
@@ -984,6 +746,7 @@ public partial class MainDashboard
         tradeOfficeRoutesList.Columns.Add("Route", 120);
         tradeOfficeRoutesList.Columns.Add("Status", 70);
         tradeOfficeRoutesList.Columns.Add("Caravan", 90);
+        DesktopLayout.Columns(tradeOfficeRoutesList, 40, 20, 40);
         tradeOfficeRoutesList.DoubleClick += TradeOfficeRoutesList_DoubleClick;
         tradeOfficeRoutesGroup.Controls.Add(tradeOfficeRoutesList);
 
@@ -995,16 +758,93 @@ public partial class MainDashboard
         tab.Controls.Add(mainLayout);
     }
 
+    private static void ConfigureSection(GroupBox group, Panel body, Label summary, Button toggle, params Button[] actions)
+    {
+        var header = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top, AutoSize = true, ColumnCount = actions.Length + 2, RowCount = 1
+        };
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        summary.AutoSize = true;
+        summary.UseMnemonic = false;
+        summary.Anchor = AnchorStyles.Left;
+        header.Controls.Add(summary, 0, 0);
+        foreach (var action in actions.Append(toggle))
+        {
+            action.AutoSize = true;
+            action.Anchor = AnchorStyles.Right;
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            header.Controls.Add(action, header.Controls.Count, 0);
+        }
+        group.AutoSize = true;
+        group.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        body.Dock = DockStyle.Top;
+        body.Visible = false;
+        toggle.Text = "▶";
+        toggle.AccessibleName = $"Toggle {group.Text}";
+        toggle.Click += (_, _) =>
+        {
+            body.Visible = !body.Visible;
+            toggle.Text = body.Visible ? "▼" : "▶";
+        };
+        group.Controls.Add(body);
+        group.Controls.Add(header);
+    }
+
+    private static bool HasBuildingProgress(Building building) =>
+        building.ConstructionStatus is BuildingStatus.UnderConstruction or BuildingStatus.Repairing or BuildingStatus.Upgrading;
+
+    private void AddBuildingStateCell(ListViewItem item, Building building)
+    {
+        var cell = item.SubItems.Add(FormatBuildingState(building));
+        if (HasBuildingProgress(building))
+            cell.Tag = Math.Clamp(building.ConstructionProgress, 0, 100);
+    }
+
+    private static void DrawBuildingCell(object? sender, DrawListViewSubItemEventArgs e)
+    {
+        if (e.ColumnIndex != 3 || e.SubItem?.Tag is not int progress || sender is not ListView list)
+        {
+            e.DrawDefault = true;
+            return;
+        }
+
+        bool selected = e.Item!.Selected && (list.Focused || !list.HideSelection);
+        var bounds = e.Bounds;
+        var background = selected ? SystemColors.Highlight : list.BackColor;
+        var foreground = selected ? SystemColors.HighlightText : list.ForeColor;
+        var fill = selected ? Color.FromArgb(0, 99, 82) : Color.FromArgb(181, 227, 199);
+        if (SystemInformation.HighContrast)
+            fill = selected ? SystemColors.Window : SystemColors.Highlight;
+
+        using var track = new SolidBrush(background);
+        using var bar = new SolidBrush(fill);
+        e.Graphics.FillRectangle(track, bounds);
+        int width = (int)Math.Round(bounds.Width * progress / 100d);
+        e.Graphics.FillRectangle(bar, bounds.X, bounds.Y, width, bounds.Height);
+
+        const TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
+            TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+        var text = Rectangle.Inflate(bounds, -3, 0);
+        TextRenderer.DrawText(e.Graphics, e.SubItem.Text, list.Font, text, foreground, flags);
+        if (SystemInformation.HighContrast && width > 0)
+        {
+            var state = e.Graphics.Save();
+            e.Graphics.IntersectClip(new Rectangle(bounds.X, bounds.Y, width, bounds.Height));
+            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, list.Font, text,
+                selected ? SystemColors.WindowText : SystemColors.HighlightText, flags | TextFormatFlags.PreserveGraphicsClipping);
+            e.Graphics.Restore(state);
+        }
+    }
+
     private string FormatBuildingState(Building building)
     {
-        string stateText = building.ConstructionStatus.ToString();
-        bool inProgress = building.ConstructionStatus == BuildingStatus.UnderConstruction
-            || building.ConstructionStatus == BuildingStatus.Repairing
-            || building.ConstructionStatus == BuildingStatus.Upgrading;
+        string stateText = building.ConstructionStatus == BuildingStatus.UnderConstruction
+            ? "Building" : building.ConstructionStatus.ToString();
         bool planningWithMagic = building.ConstructionStatus == BuildingStatus.Planning
             && MagicService.PledgedPoints(building) > 0;
 
-        if (!inProgress && !planningWithMagic)
+        if (!HasBuildingProgress(building) && !planningWithMagic)
             return stateText;
 
         if (building.GetTotalAssignedWorkers() == 0)
@@ -1040,7 +880,7 @@ public partial class MainDashboard
             }
             item.SubItems.Add(workerText);
             
-            item.SubItems.Add(FormatBuildingState(building));
+            AddBuildingStateCell(item, building);
             item.SubItems.Add($"{building.Condition}%");
             item.SubItems.Add(building.Level.ToString());
             item.Tag = building.Id;
@@ -2063,7 +1903,7 @@ public partial class MainDashboard
                         // Show construction crew assignment dialog for upgrade
                         using (var crewDialog = new ConstructionCrewAssignmentDialog(_stronghold.NPCs, building, "Upgrade"))
                         {
-                            if (crewDialog.ShowDialog() == DialogResult.OK && crewDialog.AssignedCrewIds.Count > 0)
+                            if (crewDialog.ShowDialog(this) == DialogResult.OK && crewDialog.AssignedCrewIds.Count > 0)
                             {
                                 _gameStateService.AssignConstructionCrewToBuilding(building.Id, crewDialog.AssignedCrewIds);
                                 // Recalculate time after crew assignment
@@ -2171,7 +2011,7 @@ public partial class MainDashboard
                     // Show construction crew assignment dialog for repair
                     using (var crewDialog = new ConstructionCrewAssignmentDialog(_stronghold.NPCs, building, "Repair"))
                     {
-                        if (crewDialog.ShowDialog() == DialogResult.OK && crewDialog.AssignedCrewIds.Count > 0)
+                        if (crewDialog.ShowDialog(this) == DialogResult.OK && crewDialog.AssignedCrewIds.Count > 0)
                         {
                             _gameStateService.AssignConstructionCrewToBuilding(building.Id, crewDialog.AssignedCrewIds);
                         }
@@ -2226,7 +2066,7 @@ public partial class MainDashboard
 
         using (var dialog = new WorkerAssignmentDialog(building, _stronghold.NPCs))
         {
-            if (dialog.ShowDialog() == DialogResult.OK)
+            if (dialog.ShowDialog(this) == DialogResult.OK)
             {
                 // Actually assign the workers selected in the dialog
                 _gameStateService.AssignWorkersToBuilding(building.Id, dialog.AssignedWorkerIds);
@@ -2270,7 +2110,7 @@ public partial class MainDashboard
 
         using (var crewDialog = new ConstructionCrewAssignmentDialog(_stronghold.NPCs, building, operationType))
         {
-            if (crewDialog.ShowDialog() == DialogResult.OK)
+            if (crewDialog.ShowDialog(this) == DialogResult.OK)
             {
                 // Assign the selected construction crew
                 _gameStateService.AssignConstructionCrewToBuilding(building.Id, crewDialog.AssignedCrewIds);
@@ -2337,7 +2177,7 @@ public partial class MainDashboard
             preselectRouteId,
             checkFirstWorker))
         {
-            if (projectDialog.ShowDialog() == DialogResult.OK)
+            if (projectDialog.ShowDialog(this) == DialogResult.OK)
             {
                 _gameStateService.OnGameStateChanged();
                 RefreshBuildingsTab();
@@ -2591,7 +2431,7 @@ public partial class MainDashboard
             return status switch
             {
                 "Complete" => 0,
-                "UnderConstruction" => 1,
+                "Building" => 1,
                 "Planning" => 2,
                 "Upgrading" => 3,
                 "Repairing" => 4,

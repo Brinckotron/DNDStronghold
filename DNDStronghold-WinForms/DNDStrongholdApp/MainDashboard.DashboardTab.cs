@@ -15,59 +15,63 @@ public partial class MainDashboard
 {
     private void InitializeDashboardTab(TabPage tab)
     {
-        // Main layout: 2 columns, 1 row
-        TableLayoutPanel mainLayout = new TableLayoutPanel();
-        mainLayout.Dock = DockStyle.Fill;
-        mainLayout.ColumnCount = 2;
-        mainLayout.RowCount = 1;
-        mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-        mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-        mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        
-        // Left column: vertical stack (Stronghold Info, Buildings, Recent Events)
-        TableLayoutPanel leftLayout = new TableLayoutPanel();
-        leftLayout.Dock = DockStyle.Fill;
-        leftLayout.ColumnCount = 1;
-        leftLayout.RowCount = 3;
-        leftLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 30F)); // Stronghold Info
-        leftLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 45F)); // Buildings
-        leftLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 25F)); // Recent Events
-        
-        GroupBox strongholdInfoPanel = CreateStrongholdInfoPanel();
-        GroupBox buildingSummaryPanel = CreateBuildingSummaryPanel();
-        GroupBox recentEventsPanel = CreateRecentEventsPanel();
-        leftLayout.Controls.Add(strongholdInfoPanel, 0, 0);
-        leftLayout.Controls.Add(buildingSummaryPanel, 0, 1);
-        leftLayout.Controls.Add(recentEventsPanel, 0, 2);
-        
-        // Right column: vertical stack (Resources, NPCs, Controls)
-        TableLayoutPanel rightLayout = new TableLayoutPanel();
-        rightLayout.Dock = DockStyle.Fill;
-        rightLayout.ColumnCount = 1;
-        rightLayout.RowCount = 4;
-        rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 32F)); // Resources
-        rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 38F)); // NPCs
-        rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 18F)); // Trade
-        rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 12F)); // Controls
-        
-        GroupBox resourceSummaryPanel = CreateResourceSummaryPanel();
-        GroupBox npcSummaryPanel = CreateNPCSummaryPanel();
-        GroupBox tradeSummaryPanel = CreateTradeSummaryPanel();
-        GroupBox controlsPanel = CreateControlsPanel();
-        rightLayout.Controls.Add(resourceSummaryPanel, 0, 0);
-        rightLayout.Controls.Add(npcSummaryPanel, 0, 1);
-        rightLayout.Controls.Add(tradeSummaryPanel, 0, 2);
-        rightLayout.Controls.Add(controlsPanel, 0, 3);
-        
-        // Add left and right layouts to main layout
-        mainLayout.Controls.Add(leftLayout, 0, 0);
-        mainLayout.Controls.Add(rightLayout, 1, 0);
-        
-        // Add main layout to tab
+        var mainLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 3 };
+        mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
+        mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
+        mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 0));
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 230));
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var info = CreateStrongholdInfoPanel(out var infoGrid, out var management);
+        var controls = CreateControlsPanel();
+        var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Margin = Padding.Empty };
+        body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        body.RowStyles.Add(new RowStyle(SizeType.Percent, 62));
+        body.RowStyles.Add(new RowStyle(SizeType.Percent, 38));
+        body.Controls.Add(CreateBuildingSummaryPanel(), 0, 0);
+        body.Controls.Add(CreateNPCSummaryPanel(), 1, 0);
+        body.Controls.Add(CreateRecentEventsPanel(), 0, 1);
+        body.Controls.Add(CreateTradeSummaryPanel(), 1, 1);
+        mainLayout.Controls.Add(info, 0, 0);
+        mainLayout.Controls.Add(CreateResourceSummaryPanel(), 1, 0);
+        mainLayout.Controls.Add(body, 0, 1);
+        mainLayout.SetColumnSpan(body, 3);
+        mainLayout.Controls.Add(controls, 0, 2);
+        mainLayout.SetColumnSpan(controls, 3);
+
+        DesktopLayout.Adapt(mainLayout, view =>
+        {
+            bool wide = view == DesktopView.Expanded;
+            float left = wide ? 31 : view == DesktopView.Compact ? 54 : 50;
+            mainLayout.ColumnStyles[0].Width = left;
+            mainLayout.ColumnStyles[1].Width = wide ? 38 : 100 - left;
+            mainLayout.ColumnStyles[2].Width = wide ? 31 : 0;
+            mainLayout.RowStyles[0].Height = Math.Max(230, Font.Height * (wide ? 12 : 10) + 30);
+            mainLayout.SetColumnSpan(controls, wide ? 1 : 3);
+            mainLayout.SetCellPosition(controls, wide ? new(2, 0) : new(0, 2));
+            controls.AutoSize = !wide;
+            infoGrid.ColumnStyles[0].Width = wide ? 100 : 52;
+            infoGrid.ColumnStyles[1].Width = wide ? 0 : 48;
+            if (wide && management.Parent != controls)
+            {
+                var focused = management.ContainsFocus ? ActiveControl : null;
+                controls.Controls.Add(management);
+                management.BringToFront();
+                focused?.Focus();
+            }
+            else if (!wide && management.Parent != infoGrid)
+            {
+                var focused = management.ContainsFocus ? ActiveControl : null;
+                infoGrid.Controls.Add(management, 1, 0);
+                focused?.Focus();
+            }
+        });
         tab.Controls.Add(mainLayout);
     }
 
-    private GroupBox CreateStrongholdInfoPanel()
+    private GroupBox CreateStrongholdInfoPanel(out TableLayoutPanel outer, out Panel managePanel)
     {
         GroupBox groupBox = new GroupBox();
         groupBox.Text = "Stronghold Information";
@@ -76,18 +80,19 @@ public partial class MainDashboard
         groupBox.Tag = "StrongholdInfoPanel";
 
         // Left: stats. Right: food/payroll management (uses the empty space).
-        var outer = new TableLayoutPanel
+        outer = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
             RowCount = 1,
             Padding = new Padding(4)
         };
-        outer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58F));
-        outer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42F));
+        outer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52F));
+        outer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48F));
 
         TableLayoutPanel layout = new TableLayoutPanel();
-        layout.Dock = DockStyle.Fill;
+        layout.Dock = DockStyle.Top;
+        layout.AutoSize = true;
         layout.ColumnCount = 2;
         layout.RowCount = 7;
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -129,7 +134,7 @@ public partial class MainDashboard
         layout.Controls.Add(new Label { Text = "Perception:", TextAlign = ContentAlignment.MiddleRight, AutoSize = true }, 0, 6);
         layout.Controls.Add(new Label { Text = defenseSnapshot.Perception.ToString(), TextAlign = ContentAlignment.MiddleLeft, Tag = "StrongholdPerception", AutoSize = true }, 1, 6);
 
-        var managePanel = new Panel
+        managePanel = new Panel
         {
             Dock = DockStyle.Fill,
             Padding = new Padding(8, 4, 4, 4),
@@ -137,7 +142,9 @@ public partial class MainDashboard
         };
         AddManagementButtons(managePanel);
 
-        outer.Controls.Add(layout, 0, 0);
+        var stats = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        stats.Controls.Add(layout);
+        outer.Controls.Add(stats, 0, 0);
         outer.Controls.Add(managePanel, 1, 0);
         groupBox.Controls.Add(outer);
         return groupBox;
@@ -162,17 +169,7 @@ public partial class MainDashboard
         listView.Columns.Add("Amount", 70);
         listView.Columns.Add("Weekly Change", 100);
         
-        // Dynamic column widths (40%, 25%, 35%)
-        void ResizeResourceColumns(object s, EventArgs e)
-        {
-            int totalWidth = listView.ClientSize.Width;
-            listView.Columns[0].Width = (int)(totalWidth * 0.4);
-            listView.Columns[1].Width = (int)(totalWidth * 0.25);
-            listView.Columns[2].Width = (int)(totalWidth * 0.35);
-        }
-        listView.Resize += ResizeResourceColumns;
-        // Initial sizing
-        ResizeResourceColumns(null, null);
+        DesktopLayout.Columns(listView, 40, 25, 35);
         
         // Add items for each resource with enhanced display
         foreach (var resource in _stronghold.Resources)
@@ -233,18 +230,7 @@ public partial class MainDashboard
         listView.Columns.Add("Level", 50);
         listView.Columns.Add("Status", 130);
         
-        // Dynamic column widths (25%, 17%, 15%, 10%, 33%)
-        void ResizeBuildingColumns(object s, EventArgs e)
-        {
-            int totalWidth = listView.ClientSize.Width;
-            listView.Columns[0].Width = (int)(totalWidth * 0.25);
-            listView.Columns[1].Width = (int)(totalWidth * 0.17);
-            listView.Columns[2].Width = (int)(totalWidth * 0.15);
-            listView.Columns[3].Width = (int)(totalWidth * 0.10);
-            listView.Columns[4].Width = (int)(totalWidth * 0.33);
-        }
-        listView.Resize += ResizeBuildingColumns;
-        ResizeBuildingColumns(null, null);
+        DesktopLayout.Columns(listView, 23, 18, 15, 10, 34);
         
         // Add items for each building
         foreach (var building in _stronghold.Buildings)
@@ -329,6 +315,7 @@ public partial class MainDashboard
         };
         listView.Columns.Add("Item", 220);
         listView.Columns.Add("Detail", 180);
+        DesktopLayout.Columns(listView, 68, 32);
         groupBox.Controls.Add(listView);
         return groupBox;
     }
@@ -353,17 +340,7 @@ public partial class MainDashboard
         listView.Columns.Add("Assignment", 150);
         listView.Columns.Add("Status", 100);
         
-        // Dynamic column widths (40%, 20%, 25%, 15%)
-        void ResizeNPCColumns(object s, EventArgs e)
-        {
-            int totalWidth = listView.ClientSize.Width;
-            listView.Columns[0].Width = (int)(totalWidth * 0.4);
-            listView.Columns[1].Width = (int)(totalWidth * 0.2);
-            listView.Columns[2].Width = (int)(totalWidth * 0.25);
-            listView.Columns[3].Width = (int)(totalWidth * 0.15);
-        }
-        listView.Resize += ResizeNPCColumns;
-        ResizeNPCColumns(null, null);
+        DesktopLayout.Columns(listView, 27, 19, 34, 20);
         
         // Add items for each NPC
         foreach (var npc in _stronghold.NPCs)
@@ -437,15 +414,7 @@ public partial class MainDashboard
         listView.Columns.Add("Date", 100);
         listView.Columns.Add("Event", 300);
         
-        // Dynamic column widths (30%, 70%)
-        void ResizeEventColumns(object s, EventArgs e)
-        {
-            int totalWidth = listView.ClientSize.Width;
-            listView.Columns[0].Width = (int)(totalWidth * 0.3);
-            listView.Columns[1].Width = (int)(totalWidth * 0.7);
-        }
-        listView.Resize += ResizeEventColumns;
-        ResizeEventColumns(null, null);
+        DesktopLayout.Columns(listView, 30, 70);
 
         listView.DoubleClick += RecentEventsList_DoubleClick;
         
@@ -466,11 +435,14 @@ public partial class MainDashboard
     {
         GroupBox groupBox = new GroupBox();
         groupBox.Text = "Controls";
+        groupBox.AutoSize = true;
+        groupBox.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         groupBox.Dock = DockStyle.Fill;
         groupBox.Margin = new Padding(5);
         
         TableLayoutPanel layout = new TableLayoutPanel();
-        layout.Dock = DockStyle.Fill;
+        layout.Dock = DockStyle.Bottom;
+        layout.AutoSize = true;
         layout.ColumnCount = 2;
         layout.RowCount = 1;
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
@@ -481,17 +453,17 @@ public partial class MainDashboard
         Button saveButton = new Button();
         saveButton.Text = "Save State";
         saveButton.Dock = DockStyle.None;
-        saveButton.Width = 100;
-        saveButton.Height = 32;
-        saveButton.Margin = new Padding(10, 10, 5, 10);
+        saveButton.AutoSize = true;
+        saveButton.Anchor = AnchorStyles.None;
+        saveButton.Padding = new Padding(10, 2, 10, 2);
         saveButton.Click += SaveButton_Click;
         
         Button loadButton = new Button();
         loadButton.Text = "Load State";
         loadButton.Dock = DockStyle.None;
-        loadButton.Width = 100;
-        loadButton.Height = 32;
-        loadButton.Margin = new Padding(5, 10, 10, 10);
+        loadButton.AutoSize = true;
+        loadButton.Anchor = AnchorStyles.None;
+        loadButton.Padding = new Padding(10, 2, 10, 2);
         loadButton.Click += LoadButton_Click;
         
         layout.Controls.Add(saveButton, 0, 0);
@@ -728,10 +700,10 @@ public partial class MainDashboard
         // Update rationing / payroll button state (beside Stronghold Information)
         if (strongholdInfoPanel != null)
         {
-            var rationingButton = FindControl<Button>(strongholdInfoPanel, "RationingButton");
+            var rationingButton = FindControl<Button>(_tabControl.TabPages[0], "RationingButton");
             if (rationingButton != null)
                 UpdateRationingButtonState(rationingButton);
-            var payrollButton = FindControl<Button>(strongholdInfoPanel, "PayrollButton");
+            var payrollButton = FindControl<Button>(_tabControl.TabPages[0], "PayrollButton");
             if (payrollButton != null)
                 UpdatePayrollButtonState(payrollButton);
         }

@@ -56,35 +56,29 @@ namespace DNDStrongholdApp.Forms
         private void InitializeComponent(string operationType)
         {
             this.Text = $"Assign Dedicated Construction Crew - {operationType}";
-            this.Size = new Size(500, 600);
-            this.StartPosition = FormStartPosition.CenterParent;
-            this.MinimizeBox = false;
-            this.MaximizeBox = false;
-            this.FormBorderStyle = FormBorderStyle.FixedDialog;
+            DesktopLayout.Dialog(this, new Size(800, 700), new Size(650, 550));
             this.ShowInTaskbar = false;
             
             // Main layout
             TableLayoutPanel mainLayout = new TableLayoutPanel();
             mainLayout.Dock = DockStyle.Fill;
             mainLayout.ColumnCount = 1;
+            mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             mainLayout.RowCount = 4;
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60F)); // Info panel
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 80F)); // Available workers
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F)); // Assigned crew
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F)); // Buttons
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             
             // Info panel
-            Panel infoPanel = new Panel();
-            infoPanel.Dock = DockStyle.Fill;
-            infoPanel.BackColor = Color.LightYellow;
-            infoPanel.BorderStyle = BorderStyle.FixedSingle;
-            
             Label infoLabel = new Label();
+            infoLabel.AutoSize = true;
+            infoLabel.BackColor = Color.LightYellow;
+            infoLabel.BorderStyle = BorderStyle.FixedSingle;
             infoLabel.Text = "Assign up to 5 workers to a dedicated construction crew. They work on top of the normal worker slots limit and focus solely on construction.";
             infoLabel.Dock = DockStyle.Fill;
             infoLabel.TextAlign = ContentAlignment.MiddleLeft;
-            infoLabel.Padding = new Padding(0);
-            infoPanel.Controls.Add(infoLabel);
+            infoLabel.Padding = new Padding(6);
             
             // Available workers group
             GroupBox availableGroup = new GroupBox();
@@ -102,6 +96,7 @@ namespace DNDStrongholdApp.Forms
             _availableNPCsListView.Columns.Add("Name", 150);
             _availableNPCsListView.Columns.Add("Type", 100);
             _availableNPCsListView.Columns.Add("Construction Skill", 100);
+            DesktopLayout.Columns(_availableNPCsListView, 42, 28, 30);
             
             availableGroup.Controls.Add(_availableNPCsListView);
             
@@ -121,15 +116,11 @@ namespace DNDStrongholdApp.Forms
             _assignedCrewListView.Columns.Add("Name", 180);
             _assignedCrewListView.Columns.Add("Type", 100);
             _assignedCrewListView.Columns.Add("Construction Skill", 100);
+            DesktopLayout.Columns(_assignedCrewListView, 42, 28, 30);
             
             crewGroup.Controls.Add(_assignedCrewListView);
             
             // Button panel
-            FlowLayoutPanel buttonPanel = new FlowLayoutPanel();
-            buttonPanel.Dock = DockStyle.Fill;
-            buttonPanel.FlowDirection = FlowDirection.RightToLeft;
-            buttonPanel.Padding = new Padding(10);
-            
             Button cancelButton = new Button();
             cancelButton.Text = "Cancel";
             cancelButton.DialogResult = DialogResult.Cancel;
@@ -147,12 +138,10 @@ namespace DNDStrongholdApp.Forms
             skipButton.Width = 150;
             skipButton.Click += SkipButton_Click;
             
-            buttonPanel.Controls.Add(cancelButton);
-            buttonPanel.Controls.Add(okButton);
-            buttonPanel.Controls.Add(skipButton);
+            var buttonPanel = DesktopLayout.Actions(cancelButton, okButton, skipButton);
             
             // Add controls to main layout
-            mainLayout.Controls.Add(infoPanel, 0, 0);
+            mainLayout.Controls.Add(infoLabel, 0, 0);
             mainLayout.Controls.Add(availableGroup, 0, 1);
             mainLayout.Controls.Add(crewGroup, 0, 2);
             mainLayout.Controls.Add(buttonPanel, 0, 3);

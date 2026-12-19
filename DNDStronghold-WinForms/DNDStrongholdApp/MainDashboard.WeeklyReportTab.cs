@@ -22,9 +22,8 @@ public partial class MainDashboard
             RowCount = 2,
             Padding = new Padding(10)
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58F));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42F));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
+        DesktopLayout.Split(layout, 58, 56, 54);
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         var header = new TableLayoutPanel
@@ -33,11 +32,12 @@ public partial class MainDashboard
             ColumnCount = 3,
             RowCount = 1
         };
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 55F));
+        header.AutoSize = true;
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 220F));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
 
-        var weekLabel = new Label { Text = "Week:", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+        var weekLabel = new Label { Text = "Week:", AutoSize = true, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
         var weekCombo = new ComboBox
         {
             Dock = DockStyle.Fill,
@@ -50,6 +50,7 @@ public partial class MainDashboard
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
             Tag = "WeeklyReportSummaryLabel",
+            AutoSize = true,
             Text = "No weekly report yet. Advance a turn to generate one."
         };
         header.Controls.Add(weekLabel, 0, 0);
@@ -85,11 +86,7 @@ public partial class MainDashboard
         resourcesList.Columns.Add("Net Change", 95);
         resourcesList.Columns.Add("Projected", 150);
         resourcesList.DoubleClick += WeeklyReportResourcesList_DoubleClick;
-        resourcesList.Resize += (_, _) =>
-        {
-            if (resourcesList.Columns.Count >= 5)
-                resourcesList.Columns[4].Width = Math.Max(120, resourcesList.ClientSize.Width - 345);
-        };
+        DesktopLayout.Columns(resourcesList, 18, 15, 16, 20, 31);
         resourcesBox.Controls.Add(resourcesList);
         leftSplit.Controls.Add(resourcesBox, 0, 0);
 
@@ -119,6 +116,7 @@ public partial class MainDashboard
         };
         finishedList.Columns.Add("Finished this turn", 220);
         finishedList.Columns.Add("Type", 100);
+        DesktopLayout.Columns(finishedList, 70, 30);
         var upcomingList = new ListView
         {
             Dock = DockStyle.Fill,
@@ -130,6 +128,7 @@ public partial class MainDashboard
         upcomingList.Columns.Add("Due next / remaining", 180);
         upcomingList.Columns.Add("Weeks", 50);
         upcomingList.Columns.Add("Type", 90);
+        DesktopLayout.Columns(upcomingList, 58, 20, 22);
         scheduleSplit.Controls.Add(finishedList, 0, 0);
         scheduleSplit.Controls.Add(upcomingList, 1, 0);
         scheduleBox.Controls.Add(scheduleSplit);
@@ -141,7 +140,7 @@ public partial class MainDashboard
         var journalLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1 };
         journalLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 45F));
         journalLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 55F));
-        journalLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+        journalLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var turnJournalList = new ListView
         {
             Dock = DockStyle.Fill,
@@ -154,6 +153,7 @@ public partial class MainDashboard
         };
         turnJournalList.Columns.Add("Kind", 110);
         turnJournalList.Columns.Add("Title", 220);
+        DesktopLayout.Columns(turnJournalList, 32, 68);
         turnJournalList.SelectedIndexChanged += WeeklyReportJournalList_SelectedIndexChanged;
         turnJournalList.DoubleClick += JournalEntry_DoubleClick;
         var turnJournalDetail = new TextBox
@@ -168,6 +168,7 @@ public partial class MainDashboard
         var openJournalButton = new Button
         {
             Text = "Open in Journal",
+            AutoSize = true,
             Dock = DockStyle.Fill,
             Tag = "WeeklyReportOpenJournalButton",
             Enabled = false

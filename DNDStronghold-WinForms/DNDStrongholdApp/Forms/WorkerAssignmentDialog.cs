@@ -42,11 +42,7 @@ namespace DNDStrongholdApp
         private void InitializeComponent()
         {
             this.Text = $"Assign Workers to {_building.Name}";
-            this.Size = new Size(800, 500);
-            this.StartPosition = FormStartPosition.CenterParent;
-            this.MinimizeBox = false;
-            this.MaximizeBox = false;
-            this.FormBorderStyle = FormBorderStyle.FixedDialog;
+            DesktopLayout.Dialog(this, new Size(1050, 650), new Size(850, 550));
             this.ShowInTaskbar = false;
             
             // Create layout
@@ -57,8 +53,8 @@ namespace DNDStrongholdApp
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45F));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 10F));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 85F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 15F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             
             // Available NPCs group
             GroupBox availableGroup = new GroupBox();
@@ -77,6 +73,7 @@ namespace DNDStrongholdApp
             _availableNPCsListView.Columns.Add("Type", 80);
             _availableNPCsListView.Columns.Add("Level", 50);
             _availableNPCsListView.Columns.Add("Skills", 300);
+            DesktopLayout.Columns(_availableNPCsListView, 33, 21, 14, 32);
             
             availableGroup.Controls.Add(_availableNPCsListView);
             
@@ -97,6 +94,7 @@ namespace DNDStrongholdApp
             _assignedNPCsListView.Columns.Add("Type", 80);
             _assignedNPCsListView.Columns.Add("Level", 50);
             _assignedNPCsListView.Columns.Add("Skills", 300);
+            DesktopLayout.Columns(_assignedNPCsListView, 33, 21, 14, 32);
             
             assignedGroup.Controls.Add(_assignedNPCsListView);
             
@@ -129,24 +127,19 @@ namespace DNDStrongholdApp
             buttonPanel.Controls.Add(buttonLayout);
             
             // OK/Cancel buttons
-            Panel bottomPanel = new TableLayoutPanel();
-            bottomPanel.Dock = DockStyle.Fill;
-            
             Button okButton = new Button();
             okButton.Text = "OK";
             okButton.DialogResult = DialogResult.OK;
             okButton.Size = new Size(80, 30);
-            okButton.Location = new Point(bottomPanel.Width - 180, 10);
             okButton.Click += OkButton_Click;
             
             Button cancelButton = new Button();
             cancelButton.Text = "Cancel";
             cancelButton.DialogResult = DialogResult.Cancel;
             cancelButton.Size = new Size(80, 30);
-            cancelButton.Location = new Point(bottomPanel.Width - 90, 10);
-            
-            bottomPanel.Controls.Add(okButton);
-            bottomPanel.Controls.Add(cancelButton);
+            var bottomPanel = DesktopLayout.Actions(cancelButton, okButton);
+            okButton.TabIndex = 0;
+            cancelButton.TabIndex = 1;
             
             // Add controls to layout
             layout.Controls.Add(availableGroup, 0, 0);

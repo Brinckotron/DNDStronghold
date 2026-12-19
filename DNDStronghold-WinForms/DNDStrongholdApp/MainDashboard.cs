@@ -118,12 +118,7 @@ public partial class MainDashboard : Form
         // Set window title
         this.Text = "D&D Stronghold Management";
         
-        // Set window size (20% larger)
-        this.Width = (int)(1024 * 1.2); // 1228
-        this.Height = (int)(768 * 1.2); // 921
-        
-        // Center the form on screen
-        this.StartPosition = FormStartPosition.CenterScreen;
+        ConfigureWindow();
 
         // Create main menu
         CreateMainMenu();

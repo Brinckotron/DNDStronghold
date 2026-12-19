@@ -26,16 +26,12 @@ namespace DNDStrongholdApp.Forms
         private void InitializeComponent()
         {
             this.Text = "Choose a trade destination";
-            this.Size = new Size(640, 420);
-            this.MinimumSize = new Size(560, 360);
-            this.StartPosition = FormStartPosition.CenterParent;
-            this.FormBorderStyle = FormBorderStyle.Sizable;
-            this.MinimizeBox = false;
+            DesktopLayout.Dialog(this, new Size(850, 550), new Size(700, 450));
 
             var hint = new Label
             {
-                Dock = DockStyle.Top,
-                Height = 40,
+                Dock = DockStyle.Fill,
+                AutoSize = true,
                 Padding = new Padding(10, 8, 10, 0),
                 Text = "Pick a catalog destination, or create a custom route with its own rates, demand, and specialty."
             };
@@ -52,27 +48,23 @@ namespace DNDStrongholdApp.Forms
             _list.Columns.Add("Type", 80);
             _list.Columns.Add("Weeks", 70);
             _list.Columns.Add("Status", 220);
+            DesktopLayout.Columns(_list, 31, 17, 13, 39);
             _list.DoubleClick += (_, _) => TryAcceptSelected();
 
-            var buttons = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Bottom,
-                FlowDirection = FlowDirection.RightToLeft,
-                Height = 48,
-                Padding = new Padding(8)
-            };
             _useButton = new Button { Text = "Use selected", Size = new Size(120, 32) };
             var custom = new Button { Text = "Custom route...", Size = new Size(130, 32) };
             var cancel = new Button { Text = "Cancel", Size = new Size(90, 32), DialogResult = DialogResult.Cancel };
             _useButton.Click += (_, _) => TryAcceptSelected();
             custom.Click += Custom_Click;
-            buttons.Controls.Add(_useButton);
-            buttons.Controls.Add(custom);
-            buttons.Controls.Add(cancel);
-
-            this.Controls.Add(_list);
-            this.Controls.Add(hint);
-            this.Controls.Add(buttons);
+            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.Controls.Add(hint, 0, 0);
+            layout.Controls.Add(_list, 0, 1);
+            layout.Controls.Add(DesktopLayout.Actions(_useButton, custom, cancel), 0, 2);
+            Controls.Add(layout);
             this.AcceptButton = _useButton;
             this.CancelButton = cancel;
         }

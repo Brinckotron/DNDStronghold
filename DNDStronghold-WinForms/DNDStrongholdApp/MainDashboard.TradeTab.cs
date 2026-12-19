@@ -22,10 +22,9 @@ public partial class MainDashboard
             RowCount = 2,
             Padding = new Padding(10)
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48F));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52F));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 32F));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 68F));
+        DesktopLayout.Split(layout, 48, 49, 46);
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 29F));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 71F));
 
         var eventsBox = new GroupBox { Text = "Market events", Dock = DockStyle.Fill, Tag = "TradeEventsBox" };
         var eventsLayout = new TableLayoutPanel
@@ -36,7 +35,7 @@ public partial class MainDashboard
             Tag = "TradeEventsLayout"
         };
         eventsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        eventsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, _gameStateService.DMMode ? 40F : 0F));
+        eventsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var eventsList = new ListView
         {
             Dock = DockStyle.Fill,
@@ -51,6 +50,7 @@ public partial class MainDashboard
         var manageEventsButton = new Button
         {
             Text = "Manage events",
+            AutoSize = true,
             Dock = DockStyle.Fill,
             Tag = "ManageMarketEventsButton",
             Visible = _gameStateService.DMMode,
@@ -60,21 +60,15 @@ public partial class MainDashboard
         eventsLayout.Controls.Add(eventsList, 0, 0);
         eventsLayout.Controls.Add(manageEventsButton, 0, 1);
         eventsBox.Controls.Add(eventsLayout);
-        eventsBox.Resize += (_, _) =>
-        {
-            if (eventsList.Columns.Count >= 2)
-                eventsList.Columns[0].Width = Math.Max(200, eventsList.ClientSize.Width - 80);
-        };
+        DesktopLayout.Columns(eventsList, 90, 10);
         layout.Controls.Add(eventsBox, 0, 0);
         layout.SetColumnSpan(eventsBox, 2);
 
         var routesBox = new GroupBox { Text = "Established routes", Dock = DockStyle.Fill };
         var routesLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1 };
+        routesLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         routesLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        routesLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
-        var routeButtons = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
-        routeButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-        routeButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+        routesLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var routesList = new ListView
         {
             Dock = DockStyle.Fill,
@@ -90,12 +84,14 @@ public partial class MainDashboard
         routesList.Columns.Add("Demand", 110);
         routesList.Columns.Add("Caravan", 140);
         routesList.Columns.Add("Send", 70);
+        DesktopLayout.Columns(routesList, 19, 12, 14, 13, 14, 18, 10);
         routesList.SelectedIndexChanged += TradeRoutesList_SelectedIndexChanged;
         routesList.MouseClick += TradeRoutesList_MouseClick;
         routesList.DoubleClick += (_, _) => SendCaravanForSelectedRoute();
         var sendButton = new Button
         {
             Text = "Send caravan",
+            AutoSize = true,
             Dock = DockStyle.Fill,
             Tag = "SendCaravanButton",
             Enabled = false
@@ -104,28 +100,35 @@ public partial class MainDashboard
         var editButton = new Button
         {
             Text = "Edit route",
+            AutoSize = true,
+            Padding = new Padding(12, 2, 12, 2),
             Dock = DockStyle.Fill,
             Tag = "EditTradeRouteButton",
             Visible = _gameStateService.DMMode,
             Enabled = false
         };
         editButton.Click += (_, _) => EditSelectedTradeRoute();
-        routeButtons.Controls.Add(sendButton, 0, 0);
-        routeButtons.Controls.Add(editButton, 1, 0);
+        var routeButtons = DesktopLayout.Actions(sendButton, editButton);
+        routeButtons.FlowDirection = FlowDirection.LeftToRight;
         routesLayout.Controls.Add(routesList, 0, 0);
         routesLayout.Controls.Add(routeButtons, 0, 1);
         routesBox.Controls.Add(routesLayout);
         layout.Controls.Add(routesBox, 0, 1);
 
         var detailBox = new GroupBox { Text = "Route details", Dock = DockStyle.Fill };
-        var detailLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1 };
-        detailLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 150F));
-        detailLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72F));
-        detailLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        var detailLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1 };
+        detailLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 51F));
+        detailLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 49F));
+        var summaryBody = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        var summaries = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1 };
+        summaries.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        summaryBody.Controls.Add(summaries);
         var routeSummary = new Label
         {
             Dock = DockStyle.Fill,
             Tag = "TradeRouteSummaryLabel",
+            AutoSize = true,
+            UseMnemonic = false,
             Padding = new Padding(4, 4, 4, 0),
             Text = "Select a route."
         };
@@ -133,6 +136,8 @@ public partial class MainDashboard
         {
             Dock = DockStyle.Fill,
             Tag = "TradeCaravanSummaryLabel",
+            AutoSize = true,
+            UseMnemonic = false,
             Padding = new Padding(4, 0, 4, 4),
             Text = "No caravan on this route."
         };
@@ -150,15 +155,12 @@ public partial class MainDashboard
         ratesList.Columns.Add("Can buy", 70);
         ratesList.Columns.Add("Available", 70);
         ratesList.Columns.Add("Notes", 160);
-        detailLayout.Controls.Add(routeSummary, 0, 0);
-        detailLayout.Controls.Add(caravanSummary, 0, 1);
-        detailLayout.Controls.Add(ratesList, 0, 2);
+        summaries.Controls.Add(routeSummary, 0, 0);
+        summaries.Controls.Add(caravanSummary, 0, 1);
+        detailLayout.Controls.Add(summaryBody, 0, 0);
+        detailLayout.Controls.Add(ratesList, 0, 1);
         detailBox.Controls.Add(detailLayout);
-        detailBox.Resize += (_, _) =>
-        {
-            if (ratesList.Columns.Count >= 6)
-                ratesList.Columns[5].Width = Math.Max(80, ratesList.ClientSize.Width - 360);
-        };
+        DesktopLayout.Columns(ratesList, 17, 11, 11, 15, 16, 30);
 
         layout.Controls.Add(detailBox, 1, 1);
         tab.Controls.Add(layout);
@@ -234,6 +236,7 @@ public partial class MainDashboard
 
     private void TradeRoutesList_MouseClick(object? sender, MouseEventArgs e)
     {
+        if (e.Button != MouseButtons.Left) return;
         var list = sender as ListView;
         if (list == null) return;
         var hit = list.HitTest(e.Location);

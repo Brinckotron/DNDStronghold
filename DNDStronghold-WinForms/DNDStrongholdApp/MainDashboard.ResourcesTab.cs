@@ -19,11 +19,9 @@ public partial class MainDashboard
         TableLayoutPanel layout = new TableLayoutPanel();
         layout.Dock = DockStyle.Fill;
         layout.ColumnCount = 2;
-        layout.RowCount = 2;
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 65F)); // Main list 65%
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35F)); // Details 35%
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 70F));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 30F));
+        layout.RowCount = 1;
+        DesktopLayout.Split(layout, 55, 55, 45);
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         // Create resources list view
         ListView resourcesListView = new ListView
@@ -43,18 +41,7 @@ public partial class MainDashboard
             new ColumnHeader { Text = "Production", Width = 100 },
             new ColumnHeader { Text = "Consumption", Width = 100 }
         });
-        // Dynamic column widths (25%, 15%, 20%, 20%, 20%)
-        void ResizeResourceColumns(object s, EventArgs e)
-        {
-            int totalWidth = resourcesListView.ClientSize.Width;
-            resourcesListView.Columns[0].Width = (int)(totalWidth * 0.25);
-            resourcesListView.Columns[1].Width = (int)(totalWidth * 0.15);
-            resourcesListView.Columns[2].Width = (int)(totalWidth * 0.20);
-            resourcesListView.Columns[3].Width = (int)(totalWidth * 0.20);
-            resourcesListView.Columns[4].Width = (int)(totalWidth * 0.20);
-        }
-        resourcesListView.Resize += ResizeResourceColumns;
-        ResizeResourceColumns(null, null);
+        DesktopLayout.Columns(resourcesListView, 22, 16, 19, 19, 24);
         resourcesListView.SelectedIndexChanged += ResourcesListView_SelectedIndexChanged;
 
         // Create resource details panel
@@ -81,8 +68,8 @@ public partial class MainDashboard
             Padding = new Padding(0),
             Margin = new Padding(0)
         };
-        detailsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38F));
-        detailsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62F));
+        detailsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        detailsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         detailsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Name
         detailsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Amount
         detailsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Net Change
@@ -123,15 +110,7 @@ public partial class MainDashboard
             new ColumnHeader { Text = "Type", Width = 100 },
             new ColumnHeader { Text = "Amount", Width = 100 }
         });
-        void ResizeProductionSourcesColumns(object s, EventArgs e)
-        {
-            int totalWidth = productionSourcesListView.ClientSize.Width;
-            productionSourcesListView.Columns[0].Width = (int)(totalWidth * 0.5);
-            productionSourcesListView.Columns[1].Width = (int)(totalWidth * 0.25);
-            productionSourcesListView.Columns[2].Width = (int)(totalWidth * 0.25);
-        }
-        productionSourcesListView.Resize += ResizeProductionSourcesColumns;
-        ResizeProductionSourcesColumns(null, null);
+        DesktopLayout.Columns(productionSourcesListView, 40, 40, 20);
         productionSourcesListView.DoubleClick += ProductionSourcesListView_DoubleClick;
 
         // Consumption sources list view
@@ -151,22 +130,14 @@ public partial class MainDashboard
             new ColumnHeader { Text = "Type", Width = 100 },
             new ColumnHeader { Text = "Amount", Width = 100 }
         });
-        void ResizeConsumptionSourcesColumns(object s, EventArgs e)
-        {
-            int totalWidth = consumptionSourcesListView.ClientSize.Width;
-            consumptionSourcesListView.Columns[0].Width = (int)(totalWidth * 0.5);
-            consumptionSourcesListView.Columns[1].Width = (int)(totalWidth * 0.25);
-            consumptionSourcesListView.Columns[2].Width = (int)(totalWidth * 0.25);
-        }
-        consumptionSourcesListView.Resize += ResizeConsumptionSourcesColumns;
-        ResizeConsumptionSourcesColumns(null, null);
+        DesktopLayout.Columns(consumptionSourcesListView, 40, 40, 20);
         consumptionSourcesListView.DoubleClick += ConsumptionSourcesListView_DoubleClick;
 
         Button adjustButton = new Button
         {
             Text = "Adjust Amount",
-            Width = 120,
-            Height = 38,
+            AutoSize = true,
+            Padding = new Padding(6),
             Tag = "AdjustResourceButton",
             Margin = new Padding(0, 8, 0, 0),
             Visible = _gameStateService.DMMode
@@ -176,8 +147,8 @@ public partial class MainDashboard
         Button standingButton = new Button
         {
             Text = "Standing income and upkeep",
-            Width = 200,
-            Height = 38,
+            AutoSize = true,
+            Padding = new Padding(6),
             Tag = "StandingAdjustmentsButton",
             Margin = new Padding(8, 8, 0, 0),
             Visible = _gameStateService.DMMode
@@ -188,7 +159,7 @@ public partial class MainDashboard
         {
             Dock = DockStyle.Fill,
             FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
+            WrapContents = true,
             AutoSize = true
         };
         buttonRow.Controls.Add(adjustButton);
@@ -538,7 +509,7 @@ public partial class MainDashboard
             10000,
             selectedResource.Amount))
         {
-            if (dialog.ShowDialog() == DialogResult.OK)
+            if (dialog.ShowDialog(this) == DialogResult.OK)
             {
                 // Use command to modify resource
                 int difference = dialog.Value - selectedResource.Amount;
