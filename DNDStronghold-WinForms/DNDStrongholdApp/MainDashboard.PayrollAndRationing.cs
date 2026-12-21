@@ -261,17 +261,7 @@ public partial class MainDashboard
         }
     }
 
-    private bool CheckForFoodShortage()
-    {
-        var foodResource = _stronghold.Resources.Find(r => r.Type == ResourceType.Food);
-        if (foodResource == null) return false;
-        
-        // Check if projected shortage: (stores + production) < consumption
-        int availableFood = foodResource.Amount + foodResource.WeeklyProduction;
-        int neededFood = foodResource.WeeklyConsumption;
-        
-        return availableFood < neededFood;
-    }
+    private bool CheckForFoodShortage() => ResourceForecastService.HasFoodShortage(_stronghold);
 
     private bool CheckForStarvingNPCs()
     {

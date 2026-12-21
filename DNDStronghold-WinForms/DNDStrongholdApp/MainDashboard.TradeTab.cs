@@ -13,6 +13,29 @@ namespace DNDStrongholdApp;
 
 public partial class MainDashboard
 {
+    private bool _refreshingRoutes;
+    private readonly Label _tradeHint = new() { AutoSize = true, Dock = DockStyle.Fill, UseMnemonic = false, TextAlign = ContentAlignment.MiddleLeft };
+    private readonly Label _dispatchHint = new() { AutoSize = true, Dock = DockStyle.Fill, UseMnemonic = false };
+    private readonly Button _tradeNext = new() { AutoSize = true, Anchor = AnchorStyles.Right, Padding = new Padding(6, 2, 6, 2) };
+    private readonly Button _switchTradePage = new() { AutoSize = true, Anchor = AnchorStyles.Right };
+    private Action? _showTradePage;
+    private void ShowTradeInTab(string? routeId = null)
+    {
+        _tabControl.SelectedIndex = 4;
+        var routes = FindControl<ListView>(_tabControl.TabPages[4], "TradeRoutesList");
+        if (routes == null) return;
+        routes.Focus();
+        if (routeId == null) return;
+        foreach (ListViewItem item in routes.Items)
+        {
+            if (!Equals(item.Tag, routeId)) continue;
+            routes.SelectedItems.Clear();
+            item.Selected = item.Focused = true;
+            item.EnsureVisible();
+            break;
+        }
+    }
+
     private void InitializeTradeTab(TabPage tab)
     {
         var layout = new TableLayoutPanel
@@ -34,6 +57,7 @@ public partial class MainDashboard
             ColumnCount = 1,
             Tag = "TradeEventsLayout"
         };
+        eventsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         eventsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
         eventsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var eventsList = new ListView
@@ -65,9 +89,10 @@ public partial class MainDashboard
         layout.SetColumnSpan(eventsBox, 2);
 
         var routesBox = new GroupBox { Text = "Established routes", Dock = DockStyle.Fill };
-        var routesLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1 };
+        var routesLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1 };
         routesLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         routesLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        routesLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         routesLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var routesList = new ListView
         {
@@ -75,6 +100,8 @@ public partial class MainDashboard
             View = View.Details,
             FullRowSelect = true,
             GridLines = true,
+            MultiSelect = false,
+            HideSelection = false,
             Tag = "TradeRoutesList"
         };
         routesList.Columns.Add("Name", 130);
@@ -111,14 +138,27 @@ public partial class MainDashboard
         var routeButtons = DesktopLayout.Actions(sendButton, editButton);
         routeButtons.FlowDirection = FlowDirection.LeftToRight;
         routesLayout.Controls.Add(routesList, 0, 0);
-        routesLayout.Controls.Add(routeButtons, 0, 1);
+        routesLayout.Controls.Add(_dispatchHint, 0, 1);
+        routesLayout.Controls.Add(routeButtons, 0, 2);
         routesBox.Controls.Add(routesLayout);
         layout.Controls.Add(routesBox, 0, 1);
 
         var detailBox = new GroupBox { Text = "Route details", Dock = DockStyle.Fill };
-        var detailLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1 };
+        var detailLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1 };
+        detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        detailLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         detailLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 51F));
         detailLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 49F));
+        var guidance = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, RowCount = 1 };
+        guidance.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        guidance.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        guidance.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        guidance.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        guidance.Controls.Add(_tradeHint, 0, 0);
+        guidance.Controls.Add(_tradeNext, 1, 0);
+        guidance.Controls.Add(_switchTradePage, 2, 0);
+        _tradeNext.Click += (_, _) => FollowTradeGuidance();
+        detailLayout.Controls.Add(guidance, 0, 0);
         var summaryBody = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
         var summaries = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1 };
         summaries.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
@@ -157,8 +197,33 @@ public partial class MainDashboard
         ratesList.Columns.Add("Notes", 160);
         summaries.Controls.Add(routeSummary, 0, 0);
         summaries.Controls.Add(caravanSummary, 0, 1);
-        detailLayout.Controls.Add(summaryBody, 0, 0);
-        detailLayout.Controls.Add(ratesList, 0, 1);
+        detailLayout.Controls.Add(summaryBody, 0, 1);
+        detailLayout.Controls.Add(ratesList, 0, 2);
+        bool compact = false, showRates = false;
+        void ShowPage()
+        {
+            bool selected = routesList.SelectedItems.Count > 0;
+            bool ratesOnly = compact && selected && showRates;
+            bool detailsOnly = !selected || (compact && !showRates);
+            detailLayout.SuspendLayout();
+            try
+            {
+                _switchTradePage.Visible = compact && selected;
+                _switchTradePage.Text = ratesOnly ? "Show details" : "Show rates";
+                summaryBody.Visible = !ratesOnly;
+                ratesList.Visible = !detailsOnly;
+                detailLayout.RowStyles[1].Height = ratesOnly ? 0 : 51;
+                detailLayout.RowStyles[2].Height = detailsOnly ? 0 : 49;
+            }
+            finally { detailLayout.ResumeLayout(true); }
+        }
+        DesktopLayout.Adapt(layout, view =>
+        {
+            compact = view == DesktopView.Compact;
+            ShowPage();
+        });
+        _switchTradePage.Click += (_, _) => { showRates = !showRates; ShowPage(); };
+        _showTradePage = ShowPage;
         detailBox.Controls.Add(detailLayout);
         DesktopLayout.Columns(ratesList, 17, 11, 11, 15, 16, 30);
 
@@ -175,7 +240,47 @@ public partial class MainDashboard
         if (routesList == null) return;
 
         string? selectedId = routesList.SelectedItems.Count > 0 ? routesList.SelectedItems[0].Tag as string : null;
-        routesList.Items.Clear();
+        _refreshingRoutes = true;
+        routesList.BeginUpdate();
+        try
+        {
+            routesList.Items.Clear();
+            FillTradeRoutes(routesList);
+        }
+        finally
+        {
+            routesList.EndUpdate();
+            _refreshingRoutes = false;
+        }
+
+        var selected = routesList.Items.Cast<ListViewItem>().FirstOrDefault(i => Equals(i.Tag, selectedId))
+            ?? routesList.Items.Cast<ListViewItem>().FirstOrDefault();
+        if (selected != null)
+        {
+            selected.Selected = selected.Focused = true;
+            selected.EnsureVisible();
+        }
+        else ShowSelectedTradeRoute();
+
+        if (eventsList != null)
+        {
+            eventsList.Items.Clear();
+            _stronghold.TradeMarketEvents ??= new List<TradeMarketEvent>();
+            foreach (var ev in _stronghold.TradeMarketEvents)
+            {
+                var item = new ListViewItem(ev.Summary);
+                item.SubItems.Add(ev.DurationText);
+                item.ToolTipText = string.IsNullOrWhiteSpace(ev.Notes) ? ev.Summary : ev.Notes;
+                eventsList.Items.Add(item);
+            }
+            if (eventsList.Items.Count == 0)
+                eventsList.Items.Add(new ListViewItem("No notable market events"));
+        }
+    }
+
+    private void FillTradeRoutes(ListView routesList)
+    {
+        bool staffed = TradeGuidance.Office(_stronghold, TradeGuidance.Mission, _gameStateService.DMMode).Step == TradeStep.Dispatch;
         _stronghold.TradeRoutes ??= new List<TradeRoute>();
         foreach (var route in _stronghold.TradeRoutes)
         {
@@ -195,7 +300,7 @@ public partial class MainDashboard
                 : route.Status.ToString());
             item.SubItems.Add(TradeService.FormatDemand(route, _stronghold));
             item.SubItems.Add(caravan);
-            bool canSend = TradeService.CanSendCaravan(route, _stronghold);
+            bool canSend = staffed && TradeService.CanSendCaravan(route, _stronghold);
             item.UseItemStyleForSubItems = false;
             var sendCell = item.SubItems.Add(canSend ? "Send" : "—");
             if (canSend)
@@ -205,33 +310,12 @@ public partial class MainDashboard
             else if (TradeService.HasRouteEvent(_stronghold, route, TradeMarketEventKind.Quarantine))
                 item.ForeColor = Color.DimGray;
             routesList.Items.Add(item);
-            if (selectedId == route.Id) item.Selected = true;
         }
-
-        if (eventsList != null)
-        {
-            eventsList.Items.Clear();
-            _stronghold.TradeMarketEvents ??= new List<TradeMarketEvent>();
-            foreach (var ev in _stronghold.TradeMarketEvents)
-            {
-                var item = new ListViewItem(ev.Summary);
-                item.SubItems.Add(ev.DurationText);
-                item.ToolTipText = string.IsNullOrWhiteSpace(ev.Notes) ? ev.Summary : ev.Notes;
-                eventsList.Items.Add(item);
-            }
-            if (eventsList.Items.Count == 0)
-                eventsList.Items.Add(new ListViewItem("No notable market events"));
-        }
-
-        if (routesList.SelectedItems.Count == 0 && routesList.Items.Count > 0)
-            routesList.Items[0].Selected = true;
-        else
-            ShowSelectedTradeRoute();
     }
 
     private void TradeRoutesList_SelectedIndexChanged(object? sender, EventArgs e)
     {
-        ShowSelectedTradeRoute();
+        if (!_refreshingRoutes) ShowSelectedTradeRoute();
     }
 
     private void TradeRoutesList_MouseClick(object? sender, MouseEventArgs e)
@@ -282,52 +366,79 @@ public partial class MainDashboard
 
     private void OpenTradeMissionForRoute(string? routeId)
     {
-        if (string.IsNullOrEmpty(routeId)) return;
+        var action = TradeGuidance.Dispatch(_stronghold, routeId, _gameStateService.DMMode);
+        if (action.Step != TradeStep.Dispatch) return;
+        ChooseTradeOffice(action, TradeGuidance.Mission, routeId);
+    }
 
-        var route = _stronghold.TradeRoutes.Find(r => r.Id == routeId);
-        if (route != null && route.IsOccupied)
+    private void FollowTradeGuidance()
+    {
+        var action = TradeGuidance.Office(_stronghold, TradeGuidance.Establish, _gameStateService.DMMode);
+        if (action.Step == TradeStep.Build)
         {
-            MessageBox.Show("A caravan is already on this route.", "Trade Mission",
-                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            _tabControl.SelectedIndex = 1;
+            FindControl<Button>(_tabControl.TabPages[1], "AddBuildingButton")?.Focus();
+            return;
+        }
+        if (action.Step == TradeStep.Establish)
+        {
+            ChooseTradeOffice(action, TradeGuidance.Establish, null);
             return;
         }
 
-        var offices = _stronghold.Buildings
-            .Where(b => b.TypeName == "TradeOffice" && b.ConstructionStatus == BuildingStatus.Complete)
-            .ToList();
-        if (offices.Count == 0)
+        var office = action.Offices[0];
+        ShowBuildingInTab(office.Id);
+        if (_selectedBuildingId != office.Id) return;
+        if (action.Step == TradeStep.Assign)
         {
-            bool hasOffice = _stronghold.Buildings.Any(b => b.TypeName == "TradeOffice");
-            MessageBox.Show(
-                hasOffice
-                    ? "The Trade Office must be intact before a new caravan can leave. A caravan already on the road will still return."
-                    : "Build a Trade Office before sending a caravan.",
-                "Trade Mission",
-                MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return;
+            ManageWorkforce_Click(_tradeNext, EventArgs.Empty);
+            FindControl<Button>(_tabControl.TabPages[1], "WorkforceManageButton")?.Focus();
         }
+        if (action.Step == TradeStep.Projects)
+        {
+            var toggle = FindControl<Button>(_tabControl.TabPages[1], "ProjectsCollapseButton");
+            var content = FindControl<Panel>(_tabControl.TabPages[1], "ProjectsContent");
+            if (toggle == null || content == null) return;
+            if (!content.Visible) toggle.PerformClick();
+            toggle.Focus();
+            FindControl<Panel>(_tabControl.TabPages[1], "BuildingSections")?.ScrollControlIntoView(content);
+        }
+    }
 
-        Building? office = null;
-        if (!string.IsNullOrEmpty(_selectedBuildingId))
-        {
-            var selected = _stronghold.Buildings.Find(b => b.Id == _selectedBuildingId);
-            if (selected != null && offices.Contains(selected) && selected.CurrentProject == null)
-                office = selected;
-        }
-        office ??= offices.FirstOrDefault(b => b.CurrentProject == null && b.AssignedWorkers.Count > 0)
-            ?? offices.FirstOrDefault(b => b.CurrentProject == null);
+    private void ChooseTradeOffice(TradeAction action, string projectName, string? routeId)
+    {
+        var office = action.Preferred(_selectedBuildingId);
         if (office == null)
         {
-            MessageBox.Show("The Trade Office is already running a project.", "Trade Mission",
-                MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return;
+            using var picker = new Form { Text = "Choose a Trade Office", ShowInTaskbar = false };
+            DesktopLayout.Dialog(picker, new Size(720, 420), new Size(480, 320));
+            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Padding = new Padding(10) };
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var list = new ListView { Dock = DockStyle.Fill, View = View.Details, MultiSelect = false,
+                HideSelection = false, FullRowSelect = true, GridLines = true };
+            list.Columns.Add("Trade Office");
+            list.Columns.Add("Level");
+            list.Columns.Add("Workers");
+            DesktopLayout.Columns(list, 68, 14, 18);
+            foreach (var site in action.Offices)
+                list.Items.Add(new ListViewItem(new[] { site.Name, site.Level.ToString(), site.AssignedWorkers.Count.ToString() }) { Tag = site.Id });
+            var choose = new Button { Text = "Continue", DialogResult = DialogResult.OK, Enabled = false };
+            var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel };
+            list.SelectedIndexChanged += (_, _) => choose.Enabled = list.SelectedItems.Count == 1;
+            list.DoubleClick += (_, _) => choose.PerformClick();
+            layout.Controls.Add(list, 0, 0);
+            layout.Controls.Add(DesktopLayout.Actions(cancel, choose), 0, 1);
+            picker.Controls.Add(layout);
+            picker.AcceptButton = choose;
+            picker.CancelButton = cancel;
+            if (picker.ShowDialog(this) != DialogResult.OK || list.SelectedItems.Count == 0) return;
+            office = action.Offices.First(b => Equals(b.Id, list.SelectedItems[0].Tag));
         }
-
-        OpenAvailableProjectsDialog(
-            preselectProjectName: "Trade Mission",
-            preselectRouteId: routeId,
-            checkFirstWorker: true,
-            building: office);
+        var current = routeId == null ? TradeGuidance.Office(_stronghold, projectName, _gameStateService.DMMode)
+            : TradeGuidance.Dispatch(_stronghold, routeId, _gameStateService.DMMode);
+        if (current.Step != action.Step || !current.Offices.Contains(office)) return;
+        OpenAvailableProjectsDialog(projectName, routeId, checkFirstWorker: true, building: office);
     }
 
     private void ShowSelectedTradeRoute()
@@ -338,11 +449,25 @@ public partial class MainDashboard
         var routeSummary = FindControl<Label>(tradeTab, "TradeRouteSummaryLabel");
         var caravanSummary = FindControl<Label>(tradeTab, "TradeCaravanSummaryLabel");
         if (routesList == null || ratesList == null) return;
+        _showTradePage?.Invoke();
+        var next = TradeGuidance.Office(_stronghold, TradeGuidance.Establish, _gameStateService.DMMode);
+        _tradeNext.Text = next.Step switch
+        {
+            TradeStep.Build => "Build a Trade Office",
+            TradeStep.Assign => "Assign workers",
+            TradeStep.Projects => "View project",
+            TradeStep.Establish => "Establish route",
+            _ => "View office"
+        };
+        _tradeHint.Text = next.Reason;
+        _dispatchHint.Text = routesList.Items.Count == 0 ? "No established routes." : "Select a route.";
         ratesList.Items.Clear();
         if (routeSummary != null)
-            routeSummary.Text = "Select a route.";
+            routeSummary.Text = routesList.Items.Count == 0
+                ? "Complete Establish Trade Route to unlock caravan dispatch. You can choose a settlement or create a custom destination."
+                : "Select a route.";
         if (caravanSummary != null)
-            caravanSummary.Text = "No caravan on this route.";
+            caravanSummary.Text = "";
         var sendButton = FindControl<Button>(tradeTab, "SendCaravanButton");
         if (sendButton != null)
             sendButton.Enabled = false;
@@ -350,11 +475,14 @@ public partial class MainDashboard
         if (editButton != null)
             editButton.Enabled = false;
         if (routesList.SelectedItems.Count == 0) return;
-        var route = _stronghold.TradeRoutes.Find(r => r.Id == (string)routesList.SelectedItems[0].Tag);
+        var route = _stronghold.TradeRoutes.Find(r => Equals(r.Id, routesList.SelectedItems[0].Tag));
         if (route == null) return;
+        var dispatch = TradeGuidance.Dispatch(_stronghold, route.Id, _gameStateService.DMMode);
+        _dispatchHint.Text = dispatch.Reason == next.Reason ? "Resolve the office requirement before dispatch." : dispatch.Reason;
+        route = route.CopyForCargo();
         TradeService.EnsureRouteStock(route);
         if (sendButton != null)
-            sendButton.Enabled = TradeService.CanSendCaravan(route, _stronghold);
+            sendButton.Enabled = dispatch.Step == TradeStep.Dispatch;
         if (editButton != null)
             editButton.Enabled = true;
 
@@ -399,7 +527,7 @@ public partial class MainDashboard
             if (project != null)
             {
                 caravanSummary.Text =
-                    $"{project.TimeRemaining} weeks remaining.\n" +
+                    $"{TradeGuidance.Progress(project)}\n" +
                     $"Sent: {ProjectResolutionService.FormatCosts(project.CargoOut)}\n" +
                     $"Expected return: {ProjectResolutionService.FormatCosts(project.ExpectedReturn)}";
             }

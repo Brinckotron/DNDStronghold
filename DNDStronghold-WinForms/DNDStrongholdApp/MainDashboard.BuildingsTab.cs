@@ -103,6 +103,7 @@ public partial class MainDashboard
         Button addBuildingButton = new Button
         {
             Text = "Add New Building",
+            Tag = "AddBuildingButton",
             AutoSize = true,
             Padding = new Padding(12, 4, 12, 4),
             Margin = new Padding(0, 8, 0, 0),
@@ -117,6 +118,7 @@ public partial class MainDashboard
         // Right side panel (placeholder for now)
         Panel rightPanel = new Panel
         {
+            Tag = "BuildingSections",
             Dock = DockStyle.Fill,
             Margin = new Padding(10, 0, 0, 0),
             BackColor = SystemColors.Control,
@@ -600,6 +602,7 @@ public partial class MainDashboard
         // Create collapsible content panel
         Panel projectsContentPanel = new Panel
         {
+            Tag = "ProjectsContent",
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink
         };
@@ -752,8 +755,8 @@ public partial class MainDashboard
 
         // Update sections panel to have 6 rows
         sectionsPanel.RowCount = 6;
-        sectionsPanel.Controls.Add(tradeOfficeRoutesGroup, 0, 4);
-        sectionsPanel.Controls.Add(projectsGroup, 0, 5);
+        sectionsPanel.Controls.Add(projectsGroup, 0, 4);
+        sectionsPanel.Controls.Add(tradeOfficeRoutesGroup, 0, 5);
 
         tab.Controls.Add(mainLayout);
     }
@@ -1606,9 +1609,7 @@ public partial class MainDashboard
                 {
                     // Building has an active project
                     if (projectsSummaryLabel != null)
-                        projectsSummaryLabel.Text = building.CurrentProject.Repeat
-                            ? $"Active Project: {building.CurrentProject.Name} · repeating"
-                            : $"Active Project: {building.CurrentProject.Name}";
+                        projectsSummaryLabel.Text = TradeGuidance.Progress(building.CurrentProject);
                     
                     if (projectNameLabel != null)
                         projectNameLabel.Text = building.CurrentProject.Name;
@@ -1616,7 +1617,7 @@ public partial class MainDashboard
                     if (projectTimeLabel != null)
                         projectTimeLabel.Text = building.CurrentProject.Repeat
                             ? $"Time Remaining: {building.CurrentProject.TimeRemaining} weeks · repeats until stopped"
-                            : $"Time Remaining: {building.CurrentProject.TimeRemaining} weeks";
+                            : $"Time remaining: {building.CurrentProject.TimeRemaining} wk";
 
                     if (projectBonusLabel != null)
                     {
@@ -1702,14 +1703,16 @@ public partial class MainDashboard
                 else
                 {
                     // No active project
-                    if (projectsSummaryLabel != null)
-                        projectsSummaryLabel.Text = "No active project";
+                    var options = new GetAvailableProjectsCommand(building).Execute();
+                    var summary = TradeGuidance.ProjectSummary(_stronghold, building, options);
+                    if (projectsSummaryLabel != null) projectsSummaryLabel.Text = summary;
                     
                     if (projectNameLabel != null)
                         projectNameLabel.Text = "None";
                     
                     if (projectTimeLabel != null)
-                        projectTimeLabel.Text = "Time Remaining: N/A";
+                        projectTimeLabel.Text = building.IsFunctional() && options.Count > 0
+                            ? "Projects at this level: " + string.Join(", ", options.Select(p => p.Name)) : summary;
                     if (projectBonusLabel != null)
                         projectBonusLabel.Text = "";
                     if (projectCargoLabel != null) projectCargoLabel.Text = "";
@@ -1721,14 +1724,7 @@ public partial class MainDashboard
                         cancelProjectButton.Text = "Cancel";
                     }
 
-                    // Check if projects are available - add null check for building
-                    bool hasAvailableProjects = false;
-                    if (building != null)
-                    {
-                        var getProjectsCommand = new GetAvailableProjectsCommand(building);
-                        var availableProjects = getProjectsCommand.Execute();
-                        hasAvailableProjects = availableProjects.Any() && building.ConstructionStatus == BuildingStatus.Complete;
-                    }
+                    bool hasAvailableProjects = options.Count > 0 && building.IsFunctional();
                     
                     if (availableProjectsButton != null)
                         availableProjectsButton.Enabled = hasAvailableProjects;
@@ -1740,8 +1736,8 @@ public partial class MainDashboard
                         
                         if (!hasAvailableProjects)
                         {
-                            var noProjectsItem = new ListViewItem("No projects available");
-                            noProjectsItem.SubItems.Add("at current level");
+                            var noProjectsItem = new ListViewItem(summary);
+                            noProjectsItem.SubItems.Add("");
                             noProjectsItem.SubItems.Add("");
                             noProjectsItem.SubItems.Add("");
                             noProjectsItem.ForeColor = Color.Gray;
@@ -2160,9 +2156,10 @@ public partial class MainDashboard
 
         var getProjectsCommand = new GetAvailableProjectsCommand(building);
         var availableProjects = getProjectsCommand.Execute();
-        if (!availableProjects.Any())
+        if (!availableProjects.Any() || (preselectProjectName != null &&
+            !availableProjects.Any(p => string.Equals(p.Name, preselectProjectName, StringComparison.OrdinalIgnoreCase))))
         {
-            MessageBox.Show("No projects are available for this building at its current level.",
+            MessageBox.Show("The requested project is unavailable for this building at its current level.",
                 "No Projects Available", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }

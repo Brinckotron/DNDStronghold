@@ -145,6 +145,7 @@ public partial class MainDashboard
             moraleButton.Visible = _gameStateService.DMMode;
 
         UpdateDMToolMenuVisibility();
+        if (_tabControl?.SelectedIndex == 4) ShowSelectedTradeRoute();
         if (!string.IsNullOrEmpty(_selectedJournalEntryId))
             ShowJournalDetail(_selectedJournalEntryId);
         if (_tabControl != null && _tabControl.TabPages.Count > TabIndexWeeklyReport)

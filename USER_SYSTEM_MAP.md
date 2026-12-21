@@ -52,7 +52,7 @@ Three things cut across the diagram:
 1. **Start or resume.** Use File > New Stronghold to choose name, location, buildings, damage, NPCs and starting stock, or use the Griffin's Hunt preset. The Keep and its Steward are supplied. File > Load State resumes a `.stronghold` file. Save State is your checkpoint; there is no turn undo.
 2. **Triage on Dashboard.** Compare amounts with weekly changes, then check morale, defense, perception, workers and recent events. Double-click a resource, building, NPC or recent entry to open its detail screen.
 3. **Plan in Buildings, not just NPCs.** Check skills and health in NPCs. Select a site in Buildings and open Workforce or Projects. Try a worker, crew or project selection and open **Impact details** before committing. Compare base rates, wages, defense and affected sites against the opening assignment. Random morale effects are excluded. In a short project window, switch between **Choose project** and **Workers and setup**.
-4. **Cover the shortfall.** Double-click a building source in Resources to inspect it. Use Dashboard > Manage Food Rationing or Manage Payroll if needed. Trade is a delayed alternative, not an instant purchase.
+4. **Cover the shortfall.** Select an item in Resources or the latest Weekly Report and open **Forecast**. Compare full weeks covered with the current food, payroll or material check. Follow a source to its building or open rations, payroll or Trade. Scheduled cargo can arrive short and does not count toward the current food check.
 5. **Press Next Turn.** Handle due decisions, confirm the irreversible advance, finish outstanding zero-week projects, then address food and upkeep warnings. A prompt can return you to planning without advancing.
 6. **Defend, then advance.** Raids use the ending week's defenders and remaining magic. The calendar advances, weekly magic refreshes, workers earn XP, construction and projects progress, markets and stronghold events update, then production and consumption settle. Hunger, health, bankruptcy and morale follow. Seasons change every 13 weeks.
 7. **Resolve and review.** Respond to pending stories and finish ready projects. The app opens Weekly Report. The latest report uses live stock, outlook and upcoming work; archived reports use saved figures. Open a journal entry for context or double-click a resource to investigate. Save before the next risky turn.
@@ -94,7 +94,7 @@ These are judgments about **user workflows**, not code size, play statistics or 
 | Keep and building access | 2 | 4 | Ready | Keep level gates construction alongside DM availability. Check the required Keep level before saving up for a site. |
 | Buildings > Add, Crew, Upgrade, Repair | 4 | 5 | Ready | Plan, fund and staff work. Crew output determines progress. Repair restores condition and can recover defense. Planning can be cancelled. |
 | Buildings > Workforce | 4 | 5 | Ready | Match skills to slots. Moving someone can change production, upkeep, project eligibility and the defenders at home. |
-| Buildings > Projects > Available | 5 | 4 | Ready | Choose workers, costs and duration. Some projects repeat and charge again; others require a roll or a table ruling. Losing the last eligible worker can stop work. |
+| Buildings > Projects > Available | 5 | 4 | Ready | The heading shows availability, a blocker or current progress. Expand for level options or active work. Some projects repeat and charge again; others require a roll or a table ruling. Losing the last eligible worker can stop work. |
 | NPCs > skills, traits and XP | 3 | 4 | Ready | Work improves skills. Traits can change learning, output, social skill and recovery. Inspect here; assign through Buildings. |
 | NPCs > biography | 1 | 3 | Ready | Generated identities give the DM roleplaying material. DM can edit the bio; look to skills and traits for mechanical differences. |
 | Population changes | 3 | 4 | Ready | Events can bring residents; departures, hunger, bankruptcy and death remove labor. DM can edit the roster directly. There is no ordinary Add NPC button outside DM Mode during play. |
@@ -111,7 +111,7 @@ These are judgments about **user workflows**, not code size, play statistics or 
 | Dashboard > Manage Payroll | 4 | 5 | Ready | Preview manual or automatic cuts. A payroll layoff unassigns a worker; it does not remove the person or their food needs. |
 | Rations and hunger | 4 | 5 | Ready | Set full, half or no rations individually or redistribute. Half builds hunger progress; no rations can push someone into starvation and possible departure. |
 | Bankruptcy | 3 | 4 | Ready | Distinct from an ordinary shortfall. Unavoidable Keep and Steward costs drive the crisis; the Journal records entry and recovery. |
-| Trade Office > Establish Trade Route | 4 | 4 | Ready | Pick a catalog settlement or custom destination. Reputation, distance and project outcome affect access, delay or terms. |
+| Trade > Establish route | 4 | 4 | Ready | Follow the office guidance, then choose workers and a catalog settlement or custom destination. The selected eligible office is preferred; otherwise choose when several qualify. Reputation, distance and project outcome affect access, delay or terms. |
 | Trade > Send caravan | 5 | 4 | Ready | Balance outgoing value against requested stock. Needs a free, complete office and available route. Cargo may be lost; workers away cannot defend. |
 | Trade > markets and stock | 4 | 4 | Ready | Demand, specialty, local supplies and changing rates alter offers. Quarantine can block dispatch; bandits raise risk. |
 | Trade Fair project | 3 | 3 | Ready | Choose a focus when offered. Repeating pays the cost again and competes for project capacity. |
@@ -158,8 +158,8 @@ Enable **Tools > DM Mode** to reveal these controls. The first group changes the
 
 ## What I would improve first
 
-1. **Make the next action visible in Trade and Missions.** An empty Trade view should lead to Establish Trade Route. Replace the placeholder with links to active projects and caravans, or hide it until general missions exist. This exposes existing work without building another dispatch system.
-2. **Separate recurring balance from one-off relief.** On the report, show weeks of food left at the current rate alongside expected deliveries and their risks. In the run, everyone was fed at week 30 but the hold had four food and a deficit of 13/week.
+1. **Trade guidance implemented in Phase 3 (21 December 2026).** Trade now leads to the first route and explains blocked dispatches. In compact windows switch between Show rates and Show details. The separate Missions placeholder remains unchanged.
+2. **Implemented in Phase 2 (20 December 2026): separate recurring balance from one-off relief.** With four food and a deficit of 13/week, Forecast shows zero full weeks covered and nine food missing next week. Expiring adjustments are labeled; the estimate assumes unchanged rates. Archived forecasts use only saved figures and omit live deliveries and actions.
 3. **Implemented in Phase 1B (20 December 2026): show the cost of moving a worker before confirming.** Worker, crew, project and cargo dialogs now share a comparison. Cargo shows the one-time cost and workers away separately from weekly changes. It does not count an expected delivery as income.
 4. **Explain morale and reputation where they matter.** Show current reputation, next route threshold and relevant modifiers. Distinguish actual morale effects from plausible but absent ones, such as preventing starvation departures.
 

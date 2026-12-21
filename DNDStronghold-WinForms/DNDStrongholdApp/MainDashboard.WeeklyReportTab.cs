@@ -29,13 +29,14 @@ public partial class MainDashboard
         var header = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 3,
+            ColumnCount = 4,
             RowCount = 1
         };
         header.AutoSize = true;
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 220F));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
         var weekLabel = new Label { Text = "Week:", AutoSize = true, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
         var weekCombo = new ComboBox
@@ -86,6 +87,15 @@ public partial class MainDashboard
         resourcesList.Columns.Add("Net Change", 95);
         resourcesList.Columns.Add("Projected", 150);
         resourcesList.DoubleClick += WeeklyReportResourcesList_DoubleClick;
+        var forecast = new Button { Text = "Forecast", AutoSize = true, Enabled = false, Padding = new Padding(6, 2, 6, 2) };
+        resourcesList.SelectedIndexChanged += (_, _) => forecast.Enabled = resourcesList.SelectedItems.Count > 0;
+        forecast.Click += (_, _) =>
+        {
+            if (resourcesList.SelectedItems.Count > 0 && resourcesList.SelectedItems[0].Tag is ResourceType type
+                && weekCombo.SelectedItem is WeeklyReportComboItem item)
+                ShowResourceForecast(resourcesList, type, item.Report);
+        };
+        header.Controls.Add(forecast, 3, 0);
         DesktopLayout.Columns(resourcesList, 18, 15, 16, 20, 31);
         resourcesBox.Controls.Add(resourcesList);
         leftSplit.Controls.Add(resourcesBox, 0, 0);
@@ -260,6 +270,7 @@ public partial class MainDashboard
         if (resourcesList != null)
         {
             _weeklyReportBoldFont ??= new Font(resourcesList.Font, FontStyle.Bold);
+            var selectedType = resourcesList.SelectedItems.Count > 0 ? resourcesList.SelectedItems[0].Tag : null;
             resourcesList.BeginUpdate();
             resourcesList.Items.Clear();
             foreach (var change in selectedReport.ResourceChanges)
@@ -275,8 +286,10 @@ public partial class MainDashboard
                         current = live.Amount;
                 }
 
-                int projected = GetOutlookAmount(selectedReport, change.ResourceType, isLatest);
-                int projectedNet = projected - current;
+                long? projected = isLatest
+                    ? ResourceForecastService.Trend(_stronghold, change.ResourceType)?.Projected
+                    : selectedReport.SavedOutlook?.Find(o => o.ResourceType == change.ResourceType)?.ProjectedAmount;
+                long projectedNet = projected.GetValueOrDefault() - current;
 
                 string netText = netChange > 0 ? $"+{netChange}" : netChange.ToString();
                 string projectedNetText = projectedNet > 0 ? $"+{projectedNet}" : projectedNet.ToString();
@@ -286,16 +299,17 @@ public partial class MainDashboard
                 item.SubItems.Add(current.ToString());
                 item.SubItems.Add(lastTurn.ToString());
                 item.SubItems.Add(netText);
-                item.SubItems.Add($"{projected} ({projectedNetText})");
+                item.SubItems.Add(projected.HasValue ? $"{projected} ({projectedNetText})" : "Unavailable");
                 item.Tag = change.ResourceType;
 
                 item.SubItems[1].Font = _weeklyReportBoldFont;
                 item.SubItems[3].ForeColor = netChange > 0 ? Color.DarkGreen
                     : netChange < 0 ? Color.DarkRed
                     : Color.Black;
-                item.SubItems[4].ForeColor = GetProjectedResourceColor(current, projected);
+                if (projected.HasValue) item.SubItems[4].ForeColor = GetProjectedResourceColor(current, projected.Value);
 
                 resourcesList.Items.Add(item);
+                if (Equals(selectedType, item.Tag)) item.Selected = item.Focused = true;
             }
             resourcesList.EndUpdate();
         }
@@ -372,19 +386,6 @@ public partial class MainDashboard
         }
     }
 
-    private int GetOutlookAmount(WeeklyReport report, ResourceType type, bool isLatest)
-    {
-        if (isLatest)
-        {
-            var resource = _stronghold.Resources.Find(r => r.Type == type);
-            if (resource == null) return 0;
-            return Math.Max(0, resource.Amount + resource.WeeklyProduction - resource.WeeklyConsumption);
-        }
-
-        var saved = report.SavedOutlook?.Find(o => o.ResourceType == type);
-        return saved?.ProjectedAmount ?? 0;
-    }
-
     private List<UpcomingCompletion> BuildLiveUpcomingCompletions()
     {
         var list = new List<UpcomingCompletion>();
@@ -456,7 +457,7 @@ public partial class MainDashboard
         return _stronghold.CurrentWeeklyReport;
     }
 
-    private static Color GetProjectedResourceColor(int current, int projected)
+    private static Color GetProjectedResourceColor(int current, long projected)
     {
         if (projected <= 0)
             return Color.Red;

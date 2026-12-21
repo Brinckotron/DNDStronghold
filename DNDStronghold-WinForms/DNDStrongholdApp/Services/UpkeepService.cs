@@ -149,7 +149,11 @@ namespace DNDStrongholdApp.Services
         /// Higher-priority buildings reserve materials first; their same-week output
         /// can fund lower-priority buildings.
         /// </summary>
-        public static HashSet<string> GetOperableBuildingIds(Stronghold stronghold)
+        public static HashSet<string> GetOperableBuildingIds(Stronghold stronghold) =>
+            GetOperableBuildingIds(stronghold, null);
+
+        internal static HashSet<string> GetOperableBuildingIds(Stronghold stronghold,
+            Action<Building, MaterialGap>? onShortage)
         {
             var operable = new HashSet<string>();
             var pool = Enum.GetValues<ResourceType>()
@@ -166,7 +170,16 @@ namespace DNDStrongholdApp.Services
                 var materials = MaterialUpkeep(building, stronghold);
                 bool canPay = materials.All(c => pool.GetValueOrDefault(c.ResourceType) >= c.Amount);
                 if (!canPay)
+                {
+                    if (onShortage != null)
+                        foreach (var cost in materials)
+                        {
+                            int have = pool.GetValueOrDefault(cost.ResourceType);
+                            if (have < cost.Amount)
+                                onShortage(building, new MaterialGap { Resource = cost.ResourceType, Have = have, Need = cost.Amount });
+                        }
                     continue;
+                }
 
                 foreach (var cost in materials)
                     pool[cost.ResourceType] -= cost.Amount;

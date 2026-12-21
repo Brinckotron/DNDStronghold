@@ -1,6 +1,6 @@
 # Stronghold player experience: implementation handoff
 
-**Status: Phases 0, 0B, 0C, 1A and 1B closed. Phase 2 not started.** Target: .NET 8 WinForms. Based on the four priorities in [the user system map](USER_SYSTEM_MAP.md), not the abandoned React implementation plan. Use the [Phase 0B closeout](PLAYER_EXPERIENCE_BASELINE/0B/README.md) as the desktop baseline. Original review at `47d68ab`; use method names below rather than line numbers.
+**Status: Phases 0, 0B, 0C, 1A, 1B, 2 and 3 closed. Phase 4 not started.** Target: .NET 8 WinForms. Based on the four priorities in [the user system map](USER_SYSTEM_MAP.md), not the abandoned React implementation plan. Use the [Phase 0B closeout](PLAYER_EXPERIENCE_BASELINE/0B/README.md) as the desktop baseline. Original review at `47d68ab`; use method names below rather than line numbers.
 
 ## Delivery order
 
@@ -114,22 +114,24 @@ Prioritize readable text, efficient use of space and clear decisions over unifor
 
 **Implementation surface:** `MainDashboard.ResourcesTab.cs`, `MainDashboard.WeeklyReportTab.cs`, `MainDashboard.PayrollAndRationing.cs`, `Models/Journal.cs`, `Services/UpkeepService.cs`. Suggested new files: `Services/ResourceForecastService.cs`, `Forms/ResourceForecastDialog.cs`.
 
-- [ ] Define a read-only forecast from stock and existing displayed weekly production/consumption. Do not recalculate or reroll production on opening. For live data use current rates; unlike batch 1 these are the current outlook, not a hypothetical base-rate comparison.
-- [ ] Compute `net = production - consumption`, `raw = stock + net`, `projected = max(0, raw)`, `shortfall = max(0, -raw)`. For positive stock and negative net show `floor(stock / -net)` full weeks covered at constant rates. The first uncovered week is one later. Zero stock with negative net covers zero weeks. For nonnegative net say "Not declining at current rates", not "safe forever". Use widened arithmetic.
-- [ ] Example checks: `26 food, -13/wk` covers two full weeks, first gap in week three; `4 food, -13/wk` shows zero full weeks, projected zero and a nine-food gap. Exact break-even is not a shortage. Distinguish a current zero balance from an unmet expense.
-- [ ] Keep **actual blockers** separate from trend estimates. Reuse the food check in `CheckForFoodShortage`, payroll and structural bankruptcy checks, and `ListShutteredBuildings`/material gap logic. Account for allocation order even when total stock looks sufficient. Do not claim a future automatic shutdown from a linear trend. Never count uncertain cargo, project yields or events as recurring income.
-- [ ] In Resources, give the selected item a short outlook and **Forecast** action. The existing 35% details pane is narrow: use a measured action strip and a resizable detail view, not more fixed rows or columns. Keep both source lists usable, including DM adjustments. Show top causes, recurring vs one-time changes, and scheduled cargo separately with remaining time, expected amount if known and risk. Link to the relevant building, rations, payroll or Trade using existing handlers after closing the modal.
-- [ ] Wire actions to `ShowBuildingInTab`, `ShowRationingDialog` and `ShowPayrollDialog`. Add a small `ShowTradeInTab` helper in `MainDashboard.TradeTab.cs` to select Trade and optionally restore a route by ID. Reuse it in batches 3 and 4. Do not start transactions or change DM Mode on navigation.
-- [ ] In Weekly Report, retain the current resource double-click path. Add a keyboard-reachable forecast action for the selected resource in a measured header or compact action menu. Latest uses live values. Archived uses only `ResourceChange.CurrentAmount` and `SavedOutlook` rates/amounts for that report. If missing, show "Outlook unavailable for this week". No live cargo, live causes or edit actions on history. Do not widen the five-column list.
+- [x] Define a read-only forecast from stock and existing displayed weekly production/consumption. Do not recalculate or reroll production on opening. For live data use current rates; unlike batch 1 these are the current outlook, not a hypothetical base-rate comparison.
+- [x] Compute `net = production - consumption`, `raw = stock + net`, `projected = max(0, raw)`, `shortfall = max(0, -raw)`. For positive stock and negative net show `floor(stock / -net)` full weeks covered at constant rates. The first uncovered week is one later. Zero stock with negative net covers zero weeks. For nonnegative net say "Not declining at current rates", not "safe forever". Use widened arithmetic.
+- [x] Example checks: `26 food, -13/wk` covers two full weeks, first gap in week three; `4 food, -13/wk` shows zero full weeks, projected zero and a nine-food gap. Exact break-even is not a shortage. Distinguish a current zero balance from an unmet expense.
+- [x] Keep **actual blockers** separate from trend estimates. Reuse the food check in `CheckForFoodShortage`, payroll and structural bankruptcy checks, and `ListShutteredBuildings`/material gap logic. Account for allocation order even when total stock looks sufficient. Do not claim a future automatic shutdown from a linear trend. Never count uncertain cargo, project yields or events as recurring income.
+- [x] In Resources, give the selected item a short outlook and **Forecast** action. The existing 35% details pane is narrow: use a measured action strip and a resizable detail view, not more fixed rows or columns. Keep both source lists usable, including DM adjustments. Show top causes, recurring vs one-time changes, and scheduled cargo separately with remaining time, expected amount if known and risk. Link to the relevant building, rations, payroll or Trade using existing handlers after closing the modal.
+- [x] Wire actions to `ShowBuildingInTab`, `ShowRationingDialog` and `ShowPayrollDialog`. Add a small `ShowTradeInTab` helper in `MainDashboard.TradeTab.cs` to select Trade and optionally restore a route by ID. Reuse it in batches 3 and 4. Do not start transactions or change DM Mode on navigation.
+- [x] In Weekly Report, retain the current resource double-click path. Add a keyboard-reachable forecast action for the selected resource in a measured header or compact action menu. Latest uses live values. Archived uses only `ResourceChange.CurrentAmount` and `SavedOutlook` rates/amounts for that report. If missing, show "Outlook unavailable for this week". No live cargo, live causes or edit actions on history. Do not widen the five-column list.
 
 **Gate:** Add forecast arithmetic and archived-vs-live tests. Cover a due caravan that cannot satisfy the current food check, material competition, a timed adjustment expiring, and payroll versus bankruptcy. Change stock after a report, then advance: latest updates, older weeks remain historical. Confirm forecasts do not alter Next Turn gating. Run the visual checks.
+
+**Closed 2026-12-20:** [Phase 2 evidence and limits](PLAYER_EXPERIENCE_BASELINE/2/README.md). Next: Phase 3 project and trade guidance.
 
 ## 3. Make projects and trade discoverable
 
 **Implementation surface:** `MainDashboard.TradeTab.cs`, `MainDashboard.BuildingsTab.cs`, `Forms/AvailableProjectsDialog.cs`, `Forms/TradeDestinationPickerDialog.cs`, `Forms/TradeMissionCargoDialog.cs`, `Commands/Commands.cs`.
 
-- [ ] Resolve the next action from current state, independent of UI. Use `GetAvailableProjectsCommand`, `TradeService.CanSendCaravan`, actual office status and selected route ID. Reuse `OpenAvailableProjectsDialog` and `OpenTradeMissionForRoute`; do not add another project launcher or bypass costs, reputation, worker choice or cargo validation.
-- [ ] Put the first-route guidance in the existing Trade detail area when no route is selected. Keep **Establish route** reachable even with existing routes. Reflow the current 150/72 pixel summaries and 40 pixel button row into measured actions and a flexible list. In compact mode use a details page rather than squeezing rates below paragraphs. Preserve Edit route and Manage events in DM Mode.
+- [x] Resolve the next action from current state, independent of UI. Use `GetAvailableProjectsCommand`, `TradeService.CanSendCaravan`, actual office status and selected route ID. Reuse `OpenAvailableProjectsDialog` and `OpenTradeMissionForRoute`; do not add another project launcher or bypass costs, reputation, worker choice or cargo validation.
+- [x] Put the first-route guidance in the existing Trade detail area when no route is selected. Keep **Establish route** reachable even with existing routes. Reflow the current 150/72 pixel summaries and 40 pixel button row into measured actions and a flexible list. In compact mode use a details page rather than squeezing rates below paragraphs. Preserve Edit route and Manage events in DM Mode.
 
 | State | Visible reason and action |
 |---|---|
@@ -142,10 +144,12 @@ Prioritize readable text, efficient use of space and clear decisions over unifor
 | Selected route closed, occupied or quarantined | Show the specific reason and remaining time if known. Disable dispatch consistently for button, Send cell and double-click. Keep other eligible routes usable. |
 | Dispatch possible | "Send caravan" uses the existing Trade Mission path, selected route and worker setup. |
 
-- [ ] In Buildings make the collapsed Projects heading show availability, current work or the reason nothing can start. Use the existing expandable area for explanatory text, not another fixed-height group. Replace fragile `Width - constant` positioning in touched headers with a flexible text cell and measured action cell. Keep Complete, Cancel, Stop and Repeat behavior.
-- [ ] Preserve selection by ID through refresh, cancel and return. Revalidate before launch. For custom destinations and multiple offices keep existing duplicate, in-progress and reputation checks. Never call Begin automatically or spend on navigation.
+- [x] In Buildings make the collapsed Projects heading show availability, current work or the reason nothing can start. Use the existing expandable area for explanatory text, not another fixed-height group. Replace fragile `Width - constant` positioning in touched headers with a flexible text cell and measured action cell. Keep Complete, Cancel, Stop and Repeat behavior.
+- [x] Preserve selection by ID through refresh, cancel and return. Revalidate before launch. For custom destinations and multiple offices keep existing duplicate, in-progress and reputation checks. Never call Begin automatically or spend on navigation.
 
 **Gate:** Test every state in the table plus multiple offices, custom routes, no routes, only closed routes, missing catalog project, cancel at each nested dialog, and switching DM Mode. Walk from a fresh Trade screen to a first route and then a caravan without knowing the Buildings shortcut. Confirm one cost, one project and correct occupancy. Run the visual checks.
+
+**Closed 2026-12-21:** [Phase 3 evidence and limits](PLAYER_EXPERIENCE_BASELINE/3/README.md). Next: Phase 4 morale and reputation.
 
 ## 4. Make morale and reputation actionable
 
@@ -173,7 +177,7 @@ Prioritize readable text, efficient use of space and clear decisions over unifor
 | 0C | Closed: 0C.1–0C.5 complete; 497 warnings, 0 errors; 821 passed; commit/cancel contracts verified on all modified dialogs | [26 before views](PLAYER_EXPERIENCE_BASELINE/0C/before) and [68 after views](PLAYER_EXPERIENCE_BASELINE/0C/after) at 125% | Source bindings and selected DM tools, not end-to-end verification | [Findings and deferred items](PLAYER_EXPERIENCE_BASELINE/0C/README.md) |
 | 1A | Closed: 495 warnings, 0 errors; 836 passed, 0 failed/skipped; simulation reached week 30 | N/A, calculation service only | N/A, no controls changed | [Verification and 1B handoff](#1a-verification-and-handoff) |
 | 1B | Closed: 477 warnings, 0 errors; 837 passed; Fair rates and modal commits checked | [8 before](PLAYER_EXPERIENCE_BASELINE/1B/before) / [23 after](PLAYER_EXPERIENCE_BASELINE/1B/after) at 125% | DM off/on, double-click handlers, Tab/Enter/Space/Escape, details focus return | [Verification limits](PLAYER_EXPERIENCE_BASELINE/1B/README.md); Phase 2 next |
-| 2 | Pending | Pending | Pending | |
-| 3 | Pending | Pending | Pending | |
+| 2 | 477 warnings, 0 errors; 848 passed; populated simulation reached week 30 | [4 before](PLAYER_EXPERIENCE_BASELINE/2/before) / [13 after](PLAYER_EXPERIENCE_BASELINE/2/after) at 125% | DM off/on; Tab, Enter, Space, Escape, focus return and navigation | [Verification limits](PLAYER_EXPERIENCE_BASELINE/2/README.md); Phase 3 next |
+| 3 | 476 warnings, 0 errors; 857 passed; first route and dispatch checked; simulation reached week 30 | [6 before](PLAYER_EXPERIENCE_BASELINE/3/before) / [22 after](PLAYER_EXPERIENCE_BASELINE/3/after) at 125% | DM off/on, Tab/Enter/Space/Escape, route shortcuts and nested cancellation | [Verification limits](PLAYER_EXPERIENCE_BASELINE/3/README.md); Phase 4 next |
 | 4 | Pending | Pending | Pending | |
 | 5 | Pending | Pending | Pending | |

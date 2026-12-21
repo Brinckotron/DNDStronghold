@@ -695,6 +695,14 @@ namespace DNDStrongholdApp.Forms
                 project.TimeRemaining = project.Duration;
             }
 
+            if ((project.IsTradeMission || project.IsEstablishTradeRoute) &&
+                !TradeGuidance.CanLaunch(_stronghold, _building, project))
+            {
+                MessageBox.Show("The office, workers or destination are no longer available. Reopen Projects to review the current choices.",
+                    "Trade unavailable", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
             if (!_building.StartProject(project, _availableResources))
             {
                 MessageBox.Show("Failed to start project. Check resources and building status.", "Project Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);

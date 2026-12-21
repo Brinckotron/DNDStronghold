@@ -13,6 +13,32 @@ namespace DNDStrongholdApp;
 
 public partial class MainDashboard
 {
+    private void ShowResourceForecast(ListView origin, ResourceType type, WeeklyReport? report = null)
+    {
+        var forecast = ResourceForecastService.Create(_stronghold, type, report);
+        using var dialog = new ResourceForecastDialog(forecast, report);
+        if (dialog.ShowDialog(this) == DialogResult.OK)
+        {
+            switch (dialog.Destination)
+            {
+                case ForecastDestination.Building when dialog.TargetId != null:
+                    ShowBuildingInTab(dialog.TargetId);
+                    return;
+                case ForecastDestination.Trade:
+                    ShowTradeInTab(dialog.TargetId);
+                    return;
+                case ForecastDestination.Payroll:
+                    ShowPayrollDialog();
+                    break;
+                case ForecastDestination.Rations:
+                    ShowRationingDialog(CheckForFoodShortage());
+                    break;
+            }
+        }
+        origin.Focus();
+        if (origin.SelectedItems.Count > 0) origin.SelectedItems[0].Focused = true;
+    }
+
     private void InitializeResourcesTab(TabPage tab)
     {
         // Create layout panel
@@ -30,6 +56,7 @@ public partial class MainDashboard
             View = View.Details,
             FullRowSelect = true,
             MultiSelect = false,
+            HideSelection = false,
             GridLines = true,
             Tag = "ResourcesListView"
         };
@@ -77,7 +104,7 @@ public partial class MainDashboard
         detailsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 40F)); // Production Sources
         detailsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Weekly Consumption
         detailsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 40F)); // Consumption Sources
-        detailsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 0F)); // Spacer
+        detailsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Outlook
         detailsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Adjust Button
 
         var boldFont = new Font(SystemFonts.DefaultFont, FontStyle.Bold);
@@ -180,6 +207,28 @@ public partial class MainDashboard
         detailsLayout.Controls.Add(consumptionValueLabel, 1, 5);
         detailsLayout.Controls.Add(consumptionSourcesListView, 0, 6);
         detailsLayout.SetColumnSpan(consumptionSourcesListView, 2);
+        var outlook = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+        outlook.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        outlook.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        outlook.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var summary = new Label { AutoSize = true, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+        var forecast = new Button { Text = "Forecast", AutoSize = true, Enabled = false, Padding = new Padding(6, 2, 6, 2) };
+        resourcesListView.SelectedIndexChanged += (_, _) =>
+        {
+            var resource = resourcesListView.SelectedItems.Count > 0 ? resourcesListView.SelectedItems[0].Tag as Resource : null;
+            forecast.Enabled = resource != null;
+            summary.Text = resource == null ? "Select a resource." :
+                ResourceForecastDialog.Summary(new(resource.Amount, resource.WeeklyProduction, resource.WeeklyConsumption));
+        };
+        forecast.Click += (_, _) =>
+        {
+            if (resourcesListView.SelectedItems.Count > 0 && resourcesListView.SelectedItems[0].Tag is Resource resource)
+                ShowResourceForecast(resourcesListView, resource.Type);
+        };
+        outlook.Controls.Add(summary, 0, 0);
+        outlook.Controls.Add(forecast, 1, 0);
+        detailsLayout.Controls.Add(outlook, 0, 7);
+        detailsLayout.SetColumnSpan(outlook, 2);
         detailsLayout.Controls.Add(buttonRow, 0, 8);
         detailsLayout.SetColumnSpan(buttonRow, 2);
 
@@ -275,31 +324,7 @@ public partial class MainDashboard
         
         if (amountValueLabel != null) 
         {
-            // Add time estimate if resource is being depleted
-            string amountText = selectedResource.Amount.ToString();
-            if (selectedResource.NetWeeklyChange < 0 && selectedResource.Amount > 0)
-            {
-                int weeksUntilEmpty = selectedResource.Amount / Math.Abs(selectedResource.NetWeeklyChange);
-                if (weeksUntilEmpty <= 4)
-                {
-                    amountText += $" (⚠️ {weeksUntilEmpty} weeks left)";
-                    amountValueLabel.ForeColor = Color.Red;
-                }
-                else if (weeksUntilEmpty <= 8)
-                {
-                    amountText += $" ({weeksUntilEmpty} weeks left)";
-                    amountValueLabel.ForeColor = Color.Orange;
-                }
-                else
-                {
-                    amountValueLabel.ForeColor = Color.Black;
-                }
-            }
-            else
-            {
-                amountValueLabel.ForeColor = Color.Black;
-            }
-            amountValueLabel.Text = amountText;
+            amountValueLabel.Text = selectedResource.Amount.ToString();
         }
         
         if (productionValueLabel != null) 
