@@ -5,8 +5,7 @@ using System.Windows.Forms;
 using DNDStrongholdApp.Models;
 using DNDStrongholdApp.Commands;
 using DNDStrongholdApp.Services;
-using System.IO;
-using System.Text.Json;
+using DNDStrongholdApp.Forms;
 using System.Linq;
 
 namespace DNDStrongholdApp
@@ -17,20 +16,22 @@ namespace DNDStrongholdApp
         private List<NPC> _availableNPCs;
         private ListView _availableNPCsListView;
         private ListView _assignedNPCsListView;
-        private BuildingInfo _buildingInfo;
+        private readonly BuildingInfo? _buildingInfo;
+        private readonly AssignmentImpact _impact;
         
         public List<string> AssignedWorkerIds { get; private set; } = new List<string>();
         
-        public WorkerAssignmentDialog(Building building, List<NPC> allNPCs)
+        public WorkerAssignmentDialog(Building building, Stronghold hold)
         {
             _building = building;
+            _impact = new AssignmentImpact(hold);
             
             // Load building info for skill relevance
             var buildingData = BuildingTypeService.GetInstance().GetBuildingData();
             _buildingInfo = buildingData.buildings.Find(b => b.type == building.TypeName);
             
             // Filter NPCs using command
-            var filterCommand = new FilterNPCsCommand(allNPCs, n => 
+            var filterCommand = new FilterNPCsCommand(hold.NPCs, n =>
                 n.Assignment.Type == AssignmentType.Unassigned || 
                 (n.Assignment.Type == AssignmentType.Building && n.Assignment.TargetId == building.Id && !building.DedicatedConstructionCrew.Contains(n.Id)));
             _availableNPCs = filterCommand.Execute();
@@ -49,11 +50,12 @@ namespace DNDStrongholdApp
             TableLayoutPanel layout = new TableLayoutPanel();
             layout.Dock = DockStyle.Fill;
             layout.ColumnCount = 3;
-            layout.RowCount = 2;
+            layout.RowCount = 3;
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45F));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 10F));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45F));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             
             // Available NPCs group
@@ -105,12 +107,16 @@ namespace DNDStrongholdApp
             
             Button assignButton = new Button();
             assignButton.Text = ">";
+            assignButton.AccessibleName = "Assign selected worker";
+            assignButton.AutoSize = true;
             assignButton.Size = new Size(40, 30);
             assignButton.Anchor = AnchorStyles.None;
             assignButton.Click += AssignButton_Click;
             
             Button unassignButton = new Button();
             unassignButton.Text = "<";
+            unassignButton.AccessibleName = "Unassign selected worker";
+            unassignButton.AutoSize = true;
             unassignButton.Size = new Size(40, 30);
             unassignButton.Anchor = AnchorStyles.None;
             unassignButton.Click += UnassignButton_Click;
@@ -131,7 +137,7 @@ namespace DNDStrongholdApp
             okButton.Text = "OK";
             okButton.DialogResult = DialogResult.OK;
             okButton.Size = new Size(80, 30);
-            okButton.Click += OkButton_Click;
+            okButton.Click += (_, _) => AssignedWorkerIds = _impact.CommitWorkerIds.ToList();
             
             Button cancelButton = new Button();
             cancelButton.Text = "Cancel";
@@ -145,7 +151,9 @@ namespace DNDStrongholdApp
             layout.Controls.Add(availableGroup, 0, 0);
             layout.Controls.Add(buttonPanel, 1, 0);
             layout.Controls.Add(assignedGroup, 2, 0);
-            layout.Controls.Add(bottomPanel, 0, 1);
+            layout.Controls.Add(_impact, 0, 1);
+            layout.SetColumnSpan(_impact, 3);
+            layout.Controls.Add(bottomPanel, 0, 2);
             layout.SetColumnSpan(bottomPanel, 3);
             
             this.Controls.Add(layout);
@@ -196,6 +204,8 @@ namespace DNDStrongholdApp
                         item.ForeColor = Color.Gray;
                         item.SubItems[0].Text += " (Project)";
                     }
+                    else if (_building.TypeName == "Keep" && npc.Title == "Steward")
+                        item.Text += " (Steward)";
                     _assignedNPCsListView.Items.Add(item);
                 }
                 else
@@ -204,8 +214,15 @@ namespace DNDStrongholdApp
                 }
             }
             
-            // Update assigned workers count in group box title
-            ((GroupBox)_assignedNPCsListView.Parent).Text = $"Assigned Workers ({_assignedNPCsListView.Items.Count}/{_building.GetWorkerSlots()})";
+            RefreshImpact();
+        }
+
+        private void RefreshImpact()
+        {
+            var ids = _assignedNPCsListView.Items.Cast<ListViewItem>().Select(i => (string)i.Tag!).ToList();
+            _assignedNPCsListView.Parent!.Text = $"Assigned Workers ({ids.Count}/{_building.GetWorkerSlots()})";
+            var preview = _impact.ShowDraft(new(_building.Id, AssignmentOperation.Regular, ids));
+            ((Button)AcceptButton!).Enabled = preview.Issue == null;
         }
         
         private void AssignButton_Click(object sender, EventArgs e)
@@ -225,8 +242,8 @@ namespace DNDStrongholdApp
                 _availableNPCsListView.Items.Remove(selectedItem);
                 _assignedNPCsListView.Items.Add(selectedItem);
                 
-                // Update assigned workers count in group box title
-                ((GroupBox)_assignedNPCsListView.Parent).Text = $"Assigned Workers ({_assignedNPCsListView.Items.Count}/{_building.GetWorkerSlots()})";
+                selectedItem.EnsureVisible();
+                RefreshImpact();
             }
         }
         
@@ -235,6 +252,11 @@ namespace DNDStrongholdApp
             if (_assignedNPCsListView.SelectedItems.Count > 0)
             {
                 ListViewItem selectedItem = _assignedNPCsListView.SelectedItems[0];
+                if (_building.TypeName == "Keep" && _availableNPCs.Any(n => n.Id == (string)selectedItem.Tag! && n.Title == "Steward"))
+                {
+                    MessageBox.Show(this, "The Steward must remain at the Keep.", "Steward");
+                    return;
+                }
                 
                 // Check if worker is assigned to a project
                 if (_building.CurrentProject?.AssignedWorkers.Contains((string)selectedItem.Tag) ?? false)
@@ -250,8 +272,8 @@ namespace DNDStrongholdApp
                 _assignedNPCsListView.Items.Remove(selectedItem);
                 _availableNPCsListView.Items.Add(selectedItem);
                 
-                // Update assigned workers count in group box title
-                ((GroupBox)_assignedNPCsListView.Parent).Text = $"Assigned Workers ({_assignedNPCsListView.Items.Count}/{_building.GetWorkerSlots()})";
+                selectedItem.EnsureVisible();
+                RefreshImpact();
             }
         }
         
@@ -271,26 +293,5 @@ namespace DNDStrongholdApp
             }
         }
         
-        private void OkButton_Click(object sender, EventArgs e)
-        {
-            // Save assigned worker IDs, preserving project workers
-            AssignedWorkerIds.Clear();
-            
-            // First add project workers if any
-            if (_building.CurrentProject != null)
-            {
-                AssignedWorkerIds.AddRange(_building.CurrentProject.AssignedWorkers);
-            }
-            
-            // Then add other assigned workers
-            foreach (ListViewItem item in _assignedNPCsListView.Items)
-            {
-                string workerId = (string)item.Tag;
-                if (!AssignedWorkerIds.Contains(workerId))
-                {
-                    AssignedWorkerIds.Add(workerId);
-                }
-            }
-        }
     }
 } 

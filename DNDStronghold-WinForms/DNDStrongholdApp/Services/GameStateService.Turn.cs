@@ -485,58 +485,53 @@ namespace DNDStrongholdApp.Services
         // Update production and consumption calculations without applying changes
         private void UpdateProductionAndConsumptionRates()
         {
-            var operable = UpkeepService.GetOperableBuildingIds(_currentStronghold);
+            UpdateRates(_currentStronghold, UpdateLiveProduction);
+        }
+
+        private void UpdateLiveProduction(Building building, List<NPC> workers)
+        {
+            building.UpdateProduction(workers, GetMoraleStatus());
+            if (string.IsNullOrEmpty(building.LastMoraleJournalMessage)) return;
+            if (!_suppressMoraleJournal)
+            {
+                _currentStronghold.Journal.Add(new JournalEntry(
+                    _currentStronghold.CurrentWeek,
+                    _currentStronghold.YearsSinceFoundation,
+                    JournalEntryType.Event,
+                    "Morale Production Effect",
+                    building.LastMoraleJournalMessage
+                ));
+            }
+            building.LastMoraleJournalMessage = null;
+        }
+
+        internal static (HashSet<string> Operable, int Wages) UpdateRates(
+            Stronghold hold, Action<Building, List<NPC>> produce)
+        {
+            var operable = UpkeepService.GetOperableBuildingIds(hold);
+            int wages = 0;
 
             // Update building production and upkeep for all buildings
-            foreach (var building in _currentStronghold.Buildings)
+            foreach (var building in hold.Buildings)
             {
                 building.ActualUpkeep.Clear();
                 building.ActualProduction.Clear();
                 
                 if (building.IsFunctional())
                 {
-                    bool staffed = building.AssignedWorkers != null && building.AssignedWorkers.Count > 0;
-                    bool canOperate = staffed && operable.Contains(building.Id);
-
-                    if (canOperate)
-                    {
-                        var assignedNPCs = building.AssignedWorkers
-                            .Select(workerId => _currentStronghold.NPCs.Find(n => n.Id == workerId))
-                            .Where(npc => npc != null)
-                            .ToList();
-
-                        var moraleStatus = GetMoraleStatus();
-                        building.UpdateProduction(assignedNPCs, moraleStatus);
-                        
-                        if (!string.IsNullOrEmpty(building.LastMoraleJournalMessage))
-                        {
-                            if (!_suppressMoraleJournal)
-                            {
-                                _currentStronghold.Journal.Add(new JournalEntry(
-                                    _currentStronghold.CurrentWeek,
-                                    _currentStronghold.YearsSinceFoundation,
-                                    JournalEntryType.Event,
-                                    "Morale Production Effect",
-                                    building.LastMoraleJournalMessage
-                                ));
-                            }
-
-                            building.LastMoraleJournalMessage = null;
-                        }
-
-                        building.ActualUpkeep.AddRange(building.CalculateUpkeep(_currentStronghold.NPCs));
-                    }
-                    // Staffed but lacking material upkeep: leave production/upkeep empty (shuttered).
+                    if (!operable.Contains(building.Id)) continue;
+                    var workers = building.AssignedWorkers
+                        .Select(id => hold.NPCs.Find(n => n.Id == id))
+                        .OfType<NPC>().ToList();
+                    produce(building, workers);
                 }
-                else
-                {
-                    // Construction / repair / upgrade salaries still apply.
-                    building.ActualUpkeep.AddRange(building.CalculateUpkeep(_currentStronghold.NPCs));
-                }
+                // Construction / repair / upgrade salaries still apply.
+                building.ActualUpkeep.AddRange(building.CalculateUpkeep(hold.NPCs, out int salary));
+                wages += salary;
             }
 
             // Reset all resource rates
-            foreach (var resource in _currentStronghold.Resources)
+            foreach (var resource in hold.Resources)
             {
                 resource.WeeklyProduction = 0;
                 resource.WeeklyConsumption = 0;
@@ -544,14 +539,14 @@ namespace DNDStrongholdApp.Services
             }
 
             // Aggregate building production and upkeep
-            foreach (var building in _currentStronghold.Buildings)
+            foreach (var building in hold.Buildings)
             {
                 if (building.IsFunctional())
                 {
                     // Production
                     foreach (var prod in building.ActualProduction)
                     {
-                        var resource = _currentStronghold.Resources.Find(r => r.Type == prod.ResourceType);
+                        var resource = hold.Resources.Find(r => r.Type == prod.ResourceType);
                         if (resource != null && prod.Amount > 0)
                         {
                             resource.WeeklyProduction += prod.Amount;
@@ -568,7 +563,7 @@ namespace DNDStrongholdApp.Services
                     // Upkeep
                     foreach (var upkeep in building.ActualUpkeep)
                     {
-                        var resource = _currentStronghold.Resources.Find(r => r.Type == upkeep.ResourceType);
+                        var resource = hold.Resources.Find(r => r.Type == upkeep.ResourceType);
                         if (resource != null && upkeep.Amount > 0)
                         {
                             resource.WeeklyConsumption += upkeep.Amount;
@@ -587,7 +582,7 @@ namespace DNDStrongholdApp.Services
                 {
                     foreach (var upkeep in building.ActualUpkeep)
                     {
-                        var resource = _currentStronghold.Resources.Find(r => r.Type == upkeep.ResourceType);
+                        var resource = hold.Resources.Find(r => r.Type == upkeep.ResourceType);
                         if (resource != null && upkeep.Amount > 0)
                         {
                             resource.WeeklyConsumption += upkeep.Amount;
@@ -605,9 +600,10 @@ namespace DNDStrongholdApp.Services
             }
 
             // Calculate and add NPC food consumption
-            CalculateNPCFoodConsumption();
-            ApplyStandingAdjustments();
-            ApplyActiveEventResources();
+            CalculateNPCFoodConsumption(hold);
+            ApplyStandingAdjustments(hold);
+            ApplyActiveEventResources(hold);
+            return (operable, wages);
         }
 
         private void ProcessHealthStates()

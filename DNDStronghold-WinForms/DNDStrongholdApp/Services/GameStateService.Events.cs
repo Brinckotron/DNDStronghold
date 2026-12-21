@@ -537,10 +537,10 @@ namespace DNDStrongholdApp.Services
             BeginEvent(next, untilRemoved: false, choice: null, arrivals: null, settlementId: null, forcedCulprit: culpritName, linkText: linkText, allowFollowUp: false);
         }
 
-        private void ApplyActiveEventResources()
+        private static void ApplyActiveEventResources(Stronghold hold)
         {
-            _currentStronghold.ActiveEvents ??= new List<ActiveStrongholdEvent>();
-            foreach (var ev in _currentStronghold.ActiveEvents)
+            hold.ActiveEvents ??= new List<ActiveStrongholdEvent>();
+            foreach (var ev in hold.ActiveEvents)
             {
                 if (!ev.UntilRemoved && ev.WeeksRemaining <= 0) continue;
                 ev.WeeklyResources ??= new List<EventResourceEffect>();
@@ -548,7 +548,7 @@ namespace DNDStrongholdApp.Services
                 foreach (var effect in ev.WeeklyResources.Concat(ev.PendingWeeklyResources))
                 {
                     if (effect.Amount == 0) continue;
-                    var resource = _currentStronghold.Resources.Find(r => r.Type == effect.ResourceType);
+                    var resource = hold.Resources.Find(r => r.Type == effect.ResourceType);
                     if (resource == null) continue;
                     bool income = effect.Amount > 0;
                     int amount = Math.Abs(effect.Amount);

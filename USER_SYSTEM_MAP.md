@@ -51,7 +51,7 @@ Three things cut across the diagram:
 
 1. **Start or resume.** Use File > New Stronghold to choose name, location, buildings, damage, NPCs and starting stock, or use the Griffin's Hunt preset. The Keep and its Steward are supplied. File > Load State resumes a `.stronghold` file. Save State is your checkpoint; there is no turn undo.
 2. **Triage on Dashboard.** Compare amounts with weekly changes, then check morale, defense, perception, workers and recent events. Double-click a resource, building, NPC or recent entry to open its detail screen.
-3. **Plan in Buildings, not just NPCs.** Check skills and health in NPCs. In Buildings, select a site and expand Workforce, Production, Upkeep or Projects. Assign ordinary workers, a construction crew or project workers as appropriate. Check Resources again after moving people.
+3. **Plan in Buildings, not just NPCs.** Check skills and health in NPCs. Select a site in Buildings and open Workforce or Projects. Try a worker, crew or project selection and open **Impact details** before committing. Compare base rates, wages, defense and affected sites against the opening assignment. Random morale effects are excluded. In a short project window, switch between **Choose project** and **Workers and setup**.
 4. **Cover the shortfall.** Double-click a building source in Resources to inspect it. Use Dashboard > Manage Food Rationing or Manage Payroll if needed. Trade is a delayed alternative, not an instant purchase.
 5. **Press Next Turn.** Handle due decisions, confirm the irreversible advance, finish outstanding zero-week projects, then address food and upkeep warnings. A prompt can return you to planning without advancing.
 6. **Defend, then advance.** Raids use the ending week's defenders and remaining magic. The calendar advances, weekly magic refreshes, workers earn XP, construction and projects progress, markets and stronghold events update, then production and consumption settle. Hunger, health, bankruptcy and morale follow. Seasons change every 13 weeks.
@@ -160,7 +160,7 @@ Enable **Tools > DM Mode** to reveal these controls. The first group changes the
 
 1. **Make the next action visible in Trade and Missions.** An empty Trade view should lead to Establish Trade Route. Replace the placeholder with links to active projects and caravans, or hide it until general missions exist. This exposes existing work without building another dispatch system.
 2. **Separate recurring balance from one-off relief.** On the report, show weeks of food left at the current rate alongside expected deliveries and their risks. In the run, everyone was fed at week 30 but the hold had four food and a deficit of 13/week.
-3. **Show the cost of moving a worker before confirming.** Give the change in production, wages, available defense and project staffing together. These are currently separate checks for one decision.
+3. **Implemented in Phase 1B (20 December 2026): show the cost of moving a worker before confirming.** Worker, crew, project and cargo dialogs now share a comparison. Cargo shows the one-time cost and workers away separately from weekly changes. It does not count an expected delivery as income.
 4. **Explain morale and reputation where they matter.** Show current reputation, next route threshold and relevant modifiers. Distinguish actual morale effects from plausible but absent ones, such as preventing starvation departures.
 
 ## What was verified

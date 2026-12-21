@@ -15,6 +15,9 @@ namespace DNDStrongholdApp.Forms
         private readonly List<NPC> _allNpcs;
         private readonly List<Resource> _resources;
         private readonly List<string> _workerIds;
+        private readonly string _buildingId;
+        private readonly AssignmentImpact _impact;
+        private readonly Project _draft;
         private DataGridView _grid;
         private Label _valueLabel;
         private Label _expectedLabel;
@@ -30,16 +33,25 @@ namespace DNDStrongholdApp.Forms
             Stronghold stronghold,
             List<NPC> allNpcs,
             List<Resource> resources,
-            List<string> workerIds)
+            List<string> workerIds,
+            Building office,
+            Project mission)
         {
-            _route = route;
+            // Stock normalization must not edit the campaign on Cancel.
+            _route = route.CopyForCargo();
+            _buildingId = office.Id;
+            _impact = new AssignmentImpact(stronghold);
+            _draft = new Project { Name = mission.Name, MinWorkers = mission.MinWorkers,
+                MaxWorkers = mission.MaxWorkers, TradeRouteId = route.Id };
             _stronghold = stronghold;
             _allNpcs = allNpcs;
             _resources = resources;
             _workerIds = workerIds ?? new List<string>();
             TradeService.EnsureRouteStock(_route);
             InitializeComponent();
-            LoadRows();
+            _clamping = true;
+            try { LoadRows(); }
+            finally { _clamping = false; }
             Recalculate();
         }
 
@@ -91,12 +103,12 @@ namespace DNDStrongholdApp.Forms
             _grid.Columns["Notes"]!.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             _grid.DataError += (_, e) => { e.ThrowException = false; };
             _grid.CellValueChanged += Grid_CellValueChanged;
-            _grid.CellEndEdit += (_, _) => Recalculate();
 
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5 };
+            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6 };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -104,7 +116,8 @@ namespace DNDStrongholdApp.Forms
             layout.Controls.Add(_grid, 0, 1);
             layout.Controls.Add(_valueLabel, 0, 2);
             layout.Controls.Add(_expectedLabel, 0, 3);
-            layout.Controls.Add(buttons, 0, 4);
+            layout.Controls.Add(_impact, 0, 4);
+            layout.Controls.Add(buttons, 0, 5);
             Controls.Add(layout);
             this.AcceptButton = _sendButton;
             this.CancelButton = cancel;
@@ -222,6 +235,8 @@ namespace DNDStrongholdApp.Forms
         {
             if (_expectedLabel == null) return;
             var project = ScratchProject();
+            _draft.CargoOut = project.CargoOut;
+            _impact.ShowDraft(new(_buildingId, AssignmentOperation.Project, _workerIds, _draft));
             int outbound = TradeService.RoundTotal(TradeService.OutboundValue(_route, _stronghold, project, _allNpcs));
             int returnCost = TradeService.RoundTotal(TradeService.ReturnCost(_route, _stronghold, project.ExpectedReturn));
             int difference = outbound - returnCost;
@@ -248,6 +263,7 @@ namespace DNDStrongholdApp.Forms
 
         private void Send_Click(object? sender, EventArgs e)
         {
+            if (!_grid.EndEdit()) return;
             var cargo = ReadAmounts("Send");
             var bringBack = ReadAmounts("BringBack");
             if (cargo.Count == 0)

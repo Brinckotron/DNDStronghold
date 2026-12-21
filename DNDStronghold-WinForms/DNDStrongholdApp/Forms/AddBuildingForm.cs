@@ -539,7 +539,7 @@ namespace DNDStrongholdApp.Forms
             // Show construction crew assignment dialog for new buildings in Planning state
             if (building.ConstructionStatus == BuildingStatus.Planning)
             {
-                using (var crewDialog = new ConstructionCrewAssignmentDialog(_stronghold.NPCs, building, "Construction"))
+                using (var crewDialog = new ConstructionCrewAssignmentDialog(_stronghold, building, "Construction"))
                 {
                     if (crewDialog.ShowDialog(this) == DialogResult.OK && crewDialog.AssignedCrewIds.Count > 0)
                     {

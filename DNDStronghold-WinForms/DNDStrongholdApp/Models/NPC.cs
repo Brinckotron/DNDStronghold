@@ -97,6 +97,28 @@ namespace DNDStrongholdApp.Models
 
         public bool HasTrait(NPCTraitType traitType) => Traits.Any(t => t.Type == traitType);
 
+        // Avoid character generation; only the inputs to assignment calculations are needed.
+        internal NPC CopyForAssignment()
+        {
+            var copy = (NPC)MemberwiseClone();
+            copy.Bio = new Bio();
+            copy.Assignment = new NPCAssignment
+            {
+                Type = Assignment.Type, TargetId = Assignment.TargetId, TargetName = Assignment.TargetName
+            };
+            copy.Skills = Skills.Select(s => new Skill
+            {
+                Name = s.Name, Level = s.Level, Type = s.Type, IsLearned = s.IsLearned
+            }).ToList();
+            copy.States = States.Select(s => new NPCState { Type = s.Type }).ToList();
+            copy.Traits = Traits.Select(t => new NPCTrait { Type = t.Type }).ToList();
+            copy.UpkeepCost = UpkeepCost.Select(c => new ResourceCost
+            {
+                ResourceType = c.ResourceType, Amount = c.Amount
+            }).ToList();
+            return copy;
+        }
+
         // Constructor for a new NPC
         public NPC(NPCType type, string name = "")
         {

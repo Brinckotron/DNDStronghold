@@ -36,6 +36,10 @@ namespace DNDStrongholdApp.Forms
         private readonly string? _preselectProjectName;
         private readonly string? _preselectRouteId;
         private readonly bool _checkFirstWorker;
+        private readonly AssignmentImpact _impact;
+        private readonly Button _switchPage = new() { Text = "Workers and setup", AutoSize = true };
+        private bool _showSetup;
+        private bool _loading = true;
 
         public Project SelectedProject { get; private set; }
 
@@ -54,6 +58,7 @@ namespace DNDStrongholdApp.Forms
             _allNPCs = allNPCs;
             _availableResources = availableResources;
             _stronghold = stronghold;
+            _impact = new AssignmentImpact(stronghold);
             _preselectProjectName = preselectProjectName;
             _preselectRouteId = preselectRouteId;
             _checkFirstWorker = checkFirstWorker;
@@ -62,7 +67,14 @@ namespace DNDStrongholdApp.Forms
 
             InitializeComponent();
             LoadProjects();
-            Shown += (_, _) => ApplyInitialSelection();
+            Shown += (_, _) =>
+            {
+                ApplyInitialSelection();
+                _loading = false;
+                RefreshSetup();
+                if (_checkFirstWorker && CurrentSelection != null && _switchPage.Visible && !_showSetup)
+                    _switchPage.PerformClick();
+            };
         }
 
         private Project? CurrentSelection =>
@@ -77,13 +89,16 @@ namespace DNDStrongholdApp.Forms
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
-                RowCount = 3,
+                RowCount = 6,
                 Padding = new Padding(10)
             };
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 64F));
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 36F));
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 37F));
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 63F));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 40F));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 60F));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             var projectsGroup = new GroupBox { Text = "Available Projects", Dock = DockStyle.Fill, Padding = new Padding(8) };
@@ -100,7 +115,9 @@ namespace DNDStrongholdApp.Forms
             _projectsListView.Columns.Add("Cost", 180);
             _projectsListView.Columns.Add("Roll", 80);
             DesktopLayout.Columns(_projectsListView, 33, 25, 27, 15);
-            _projectsListView.SelectedIndexChanged += (_, _) => RefreshSetup();
+            _projectsListView.HideSelection = false;
+            _projectsListView.SelectedIndexChanged += (_, _) => { if (!_loading) RefreshSetup(); };
+            _projectsListView.DoubleClick += (_, _) => { if (_switchPage.Visible && CurrentSelection != null) _switchPage.PerformClick(); };
             projectsGroup.Controls.Add(_projectsListView);
 
             var detailsGroup = new GroupBox { Text = "Details", Dock = DockStyle.Fill, Padding = new Padding(8) };
@@ -152,13 +169,73 @@ namespace DNDStrongholdApp.Forms
             buttonPanel.Controls.Add(_beginProjectButton);
             buttonPanel.Controls.Add(_cancelButton);
 
-            mainLayout.Controls.Add(projectsGroup, 0, 0);
-            mainLayout.Controls.Add(detailsGroup, 1, 0);
-            mainLayout.Controls.Add(_setupPanel, 0, 1);
+            var pages = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
+            pages.Controls.Add(_switchPage);
+            mainLayout.Controls.Add(pages, 0, 0);
+            mainLayout.SetColumnSpan(pages, 2);
+            mainLayout.Controls.Add(projectsGroup, 0, 1);
+            mainLayout.Controls.Add(detailsGroup, 1, 1);
+            mainLayout.Controls.Add(_setupPanel, 0, 2);
             mainLayout.SetColumnSpan(_setupPanel, 2);
-            mainLayout.Controls.Add(buttonPanel, 0, 2);
+            mainLayout.Controls.Add(_hintLabel, 0, 3);
+            mainLayout.SetColumnSpan(_hintLabel, 2);
+            mainLayout.Controls.Add(_impact, 0, 4);
+            mainLayout.SetColumnSpan(_impact, 2);
+            mainLayout.Controls.Add(buttonPanel, 0, 5);
             mainLayout.SetColumnSpan(buttonPanel, 2);
 
+            (bool Short, bool Setup)? previous = null;
+            bool pending = false;
+            void ScheduleReflow(object? sender, EventArgs e)
+            {
+                // Child sizes change during the table's layout pass. Switching rows inside
+                // that pass leaves stale bounds when maximizing from a single page.
+                if (pending || !mainLayout.IsHandleCreated || !mainLayout.Visible) return;
+                pending = true;
+                mainLayout.BeginInvoke(() =>
+                {
+                    pending = false;
+                    if (!mainLayout.IsDisposed) Reflow();
+                });
+            }
+            void Reflow()
+            {
+                if (!mainLayout.Visible) return;
+                int body = mainLayout.ClientSize.Height - mainLayout.Padding.Vertical
+                    - buttonPanel.PreferredSize.Height - _impact.Height - _hintLabel.Height;
+                bool compact = body < 29 * Font.Height || mainLayout.ClientSize.Width < 50 * Font.Height;
+                if (compact && previous?.Short != true)
+                    _showSetup = _setupPanel.ContainsFocus || (_checkFirstWorker && CurrentSelection != null && !projectsGroup.ContainsFocus);
+                bool setup = _showSetup;
+                if (previous == (compact, setup)) return;
+                previous = (compact, setup);
+                mainLayout.SuspendLayout();
+                try
+                {
+                    pages.Visible = compact;
+                    _switchPage.Text = setup ? "Choose project" : "Workers and setup";
+                    projectsGroup.Visible = detailsGroup.Visible = !compact || !setup;
+                    _setupPanel.Visible = !compact || setup;
+                    mainLayout.RowStyles[1].SizeType = compact && setup ? SizeType.Absolute : SizeType.Percent;
+                    mainLayout.RowStyles[2].SizeType = compact && !setup ? SizeType.Absolute : SizeType.Percent;
+                    mainLayout.RowStyles[1].Height = compact ? (setup ? 0 : 100) : 40;
+                    mainLayout.RowStyles[2].Height = compact ? (setup ? 100 : 0) : 60;
+                }
+                finally { mainLayout.ResumeLayout(true); }
+            }
+            _switchPage.Click += (_, _) =>
+            {
+                _showSetup = !_showSetup;
+                Reflow();
+                if (_showSetup) _workersListView.Focus();
+                else _projectsListView.Focus();
+            };
+            mainLayout.SizeChanged += ScheduleReflow;
+            mainLayout.VisibleChanged += ScheduleReflow;
+            mainLayout.FontChanged += ScheduleReflow;
+            mainLayout.DpiChangedAfterParent += ScheduleReflow;
+            _impact.SizeChanged += ScheduleReflow;
+            _hintLabel.SizeChanged += ScheduleReflow;
             this.Controls.Add(mainLayout);
             this.CancelButton = _cancelButton;
         }
@@ -170,13 +247,12 @@ namespace DNDStrongholdApp.Forms
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
-                RowCount = 2,
+                RowCount = 1,
                 Padding = new Padding(4)
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42F));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58F));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             var workersGroup = new GroupBox { Text = "Workers (check at least one)", Dock = DockStyle.Fill, Padding = new Padding(6) };
             _workersListView = new ListView
@@ -191,7 +267,7 @@ namespace DNDStrongholdApp.Forms
             _workersListView.Columns.Add("Type", 90);
             _workersListView.Columns.Add("Skills", 180);
             DesktopLayout.Columns(_workersListView, 38, 24, 38);
-            _workersListView.ItemChecked += (_, _) => UpdateLiveFields();
+            _workersListView.ItemChecked += (_, _) => { if (!_loading) UpdateLiveFields(); };
             workersGroup.Controls.Add(_workersListView);
 
             var extras = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
@@ -201,7 +277,7 @@ namespace DNDStrongholdApp.Forms
             extras.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             extras.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
-            _bonusLabel = new Label { Text = "Bonus: +0", AutoSize = true, Dock = DockStyle.Fill };
+            _bonusLabel = new Label { AutoSize = true, Dock = DockStyle.Fill, UseMnemonic = false };
 
             var difficultyRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
             difficultyRow.Controls.Add(new Label { Text = "Difficulty:", AutoSize = true, Padding = new Padding(0, 6, 8, 0) });
@@ -233,12 +309,10 @@ namespace DNDStrongholdApp.Forms
             extras.Controls.Add(commissionRow, 0, 2);
             extras.Controls.Add(optionsHost, 0, 3);
 
-            _hintLabel = new Label { Dock = DockStyle.Fill, AutoSize = true, ForeColor = Color.DimGray, Text = "" };
+            _hintLabel = new Label { Dock = DockStyle.Fill, AutoSize = true, UseMnemonic = false };
 
             layout.Controls.Add(workersGroup, 0, 0);
-            layout.SetRowSpan(workersGroup, 2);
             layout.Controls.Add(extras, 1, 0);
-            layout.Controls.Add(_hintLabel, 1, 1);
             _setupPanel.Controls.Add(layout);
 
             LoadWorkers();
@@ -290,13 +364,14 @@ namespace DNDStrongholdApp.Forms
             _routeList.Columns.Add("Weeks", 60);
             _routeList.Columns.Add("Status", 140);
             DesktopLayout.Columns(_routeList, 46, 18, 36);
-            _routeList.SelectedIndexChanged += (_, _) => UpdateLiveFields();
+            _routeList.HideSelection = false;
+            _routeList.SelectedIndexChanged += (_, _) => { if (!_loading) UpdateLiveFields(); };
 
             var hint = new Label
             {
                 AutoSize = true,
                 Dock = DockStyle.Fill,
-                Text = "Begin Project opens a cargo dialog for the selected route: rates, what you send, and what to bring back."
+                Text = "Select a route to set trip duration."
             };
 
             layout.Controls.Add(_routeList, 0, 0);
@@ -390,7 +465,8 @@ namespace DNDStrongholdApp.Forms
         {
             return _workersListView.Items.Cast<ListViewItem>()
                 .Where(i => i.Checked)
-                .Select(i => (string)i.Tag)
+                .Select(i => (string)i.Tag!)
+                .Distinct()
                 .ToList();
         }
 
@@ -406,6 +482,10 @@ namespace DNDStrongholdApp.Forms
             var project = CurrentSelection;
             if (project == null)
             {
+                _impact.Clear();
+                _switchPage.Enabled = false;
+                _bonusLabel.Text = "";
+                _difficultyCombo.Parent!.Visible = _commissionBox.Parent!.Visible = false;
                 _descriptionTextBox.Text = "";
                 _durationLabel.Text = "Duration:";
                 _costsLabel.Text = "Cost:";
@@ -413,10 +493,11 @@ namespace DNDStrongholdApp.Forms
                 _establishPanel.Visible = false;
                 _missionPanel.Visible = false;
                 _repeatCheck.Visible = false;
-                _hintLabel.Text = "Select a project.";
+                _hintLabel.Text = "Select a project, then check workers in setup.";
                 return;
             }
 
+            _switchPage.Enabled = true;
             _descriptionTextBox.Text = project.Description;
             _difficultyCombo.Enabled = project.RequiresDifficulty;
             _commissionBox.Enabled = project.RequiresCommission || project.OutcomeType != ProjectOutcomeType.InApp;
@@ -429,10 +510,11 @@ namespace DNDStrongholdApp.Forms
             _missionPanel.Visible = isMission;
             _repeatCheck.Visible = project.CanRepeat;
             _repeatCheck.Checked = project.CanRepeat;
-            if (isMission)
+            if (isMission && _routeList.Items.Count > 0 && _routeList.SelectedItems.Count == 0)
             {
-                LoadRoutes();
-                if (_routeList.Items.Count > 0 && _routeList.SelectedItems.Count == 0)
+                // Routes are populated once. Preserve the selected ID across project changes.
+                _loading = true;
+                try
                 {
                     ListViewItem? preferred = null;
                     if (!string.IsNullOrEmpty(_preselectRouteId))
@@ -446,6 +528,7 @@ namespace DNDStrongholdApp.Forms
                     pick.Focused = true;
                     pick.EnsureVisible();
                 }
+                finally { _loading = false; }
             }
 
             UpdateLiveFields();
@@ -463,10 +546,11 @@ namespace DNDStrongholdApp.Forms
             List<ResourceCost> cost = project.InitialCost.ToList();
 
             var route = SelectedRoute();
+            if (project.IsTradeMission) project.TradeRouteId = route?.Id;
             if (string.Equals(project.Name, "Trade Mission", StringComparison.OrdinalIgnoreCase) && route != null)
             {
                 duration = route.DistanceWeeks;
-                extra = $"  Route: {route.Name}";
+                extra = $"  Trip: {duration} wk";
             }
 
             if (project.RequiresDifficulty)
@@ -475,9 +559,10 @@ namespace DNDStrongholdApp.Forms
                 extra += $"  DC {tier.GetDC()} ({tier.DisplayName()})";
             }
 
-            _bonusLabel.Text = $"Roll bonus: +{bonus}{extra}";
-            _durationLabel.Text = duration > 0 ? $"Duration: {duration} weeks" : "Duration: from destination";
-            _costsLabel.Text = $"Cost: {ProjectResolutionService.FormatCosts(cost)}";
+            _bonusLabel.Text = $"{project.Name}  |  Roll bonus: +{bonus}{extra}";
+            _durationLabel.Text = duration > 0 ? $"Duration: {duration} wk" : "Duration: from destination";
+            _costsLabel.Text = project.IsTradeMission ? "Cost: set in cargo" : $"Cost: {ProjectResolutionService.FormatCosts(cost)}";
+            var preview = _impact.ShowDraft(new(_building.Id, AssignmentOperation.Project, project.AssignedWorkers, project));
 
             bool workersOk = project.AssignedWorkers.Count >= Math.Max(1, project.MinWorkers);
             if (project.MaxWorkers > 0 && project.AssignedWorkers.Count > project.MaxWorkers)
@@ -488,11 +573,12 @@ namespace DNDStrongholdApp.Forms
                 destOk = route != null && TradeService.CanSendCaravan(route, _stronghold);
 
             bool canAfford = CanAfford(cost);
-            _beginProjectButton.Enabled = workersOk && destOk && canAfford;
+            _beginProjectButton.Enabled = workersOk && destOk && canAfford && preview.Issue == null;
             _beginProjectButton.Text = !canAfford ? "Insufficient Resources" : "Begin Project";
 
             if (!workersOk)
-                _hintLabel.Text = "Check at least one worker assigned to this building.";
+                _hintLabel.Text = _workersListView.Items.Count == 0
+                    ? "No staff. Assign workers to this building first." : "Check workers in setup.";
             else if (string.Equals(project.Name, "Establish Trade Route", StringComparison.OrdinalIgnoreCase))
                 _hintLabel.Text = "Begin Project opens a destination list (catalog or custom route).";
             else if (string.Equals(project.Name, "Trade Fair", StringComparison.OrdinalIgnoreCase))
@@ -530,7 +616,7 @@ namespace DNDStrongholdApp.Forms
             var project = CurrentSelection;
             if (project == null) return;
 
-            var workers = SelectedWorkerIds();
+            var workers = _impact.CommitWorkerIds.ToList();
             if (workers.Count == 0)
             {
                 MessageBox.Show("Assign at least one worker.", "No Workers", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -596,7 +682,7 @@ namespace DNDStrongholdApp.Forms
                     return;
                 }
                 using var cargoDialog = new TradeMissionCargoDialog(
-                    route, _stronghold, _allNPCs, _availableResources, workers);
+                    route, _stronghold, _allNPCs, _availableResources, workers, _building, project);
                 if (cargoDialog.ShowDialog(this) != DialogResult.OK)
                     return;
 
@@ -619,7 +705,10 @@ namespace DNDStrongholdApp.Forms
             {
                 var occupied = _stronghold.TradeRoutes.Find(r => r.Id == project.TradeRouteId);
                 if (occupied != null)
+                {
+                    TradeService.EnsureRouteStock(occupied);
                     occupied.ActiveMissionProjectId = project.Id;
+                }
             }
 
             var gold = _availableResources.Find(r => r.Type == ResourceType.Gold);

@@ -175,9 +175,24 @@ namespace DNDStrongholdApp.Services
                 return;
             }
             
+            SetWorkers(building, _currentStronghold.NPCs, npcIds);
+            _currentStronghold.Journal.Add(new JournalEntry(
+                _currentStronghold.CurrentWeek,
+                _currentStronghold.YearsSinceFoundation,
+                JournalEntryType.Event,
+                $"Workers Assigned to {building.Name}",
+                $"{building.AssignedWorkers.Count} workers have been assigned to {building.Name}."
+            ));
+
+            OnGameStateChanged();
+        }
+
+        internal static void SetWorkers(Building building, List<NPC> residents, List<string> npcIds)
+        {
+            string buildingId = building.Id;
             // First, unassign any regular workers currently assigned to this building (but not construction crew)
             // Special case: Don't unassign Stewards from the Keep
-            foreach (var npc in _currentStronghold.NPCs)
+            foreach (var npc in residents)
             {
                 if (npc.Assignment.Type == AssignmentType.Building && npc.Assignment.TargetId == buildingId && !building.DedicatedConstructionCrew.Contains(npc.Id))
                 {
@@ -200,7 +215,7 @@ namespace DNDStrongholdApp.Services
             if (building.TypeName == "Keep")
             {
                 // Keep only Stewards in the assigned workers list
-                var stewardIds = _currentStronghold.NPCs
+                var stewardIds = residents
                     .Where(npc => npc.Assignment.Type == AssignmentType.Building && 
                                  npc.Assignment.TargetId == buildingId && 
                                  npc.Title == "Steward")
@@ -216,7 +231,7 @@ namespace DNDStrongholdApp.Services
             // Assign the new workers
             foreach (var npcId in npcIds)
             {
-                var npc = _currentStronghold.NPCs.Find(n => n.Id == npcId);
+                var npc = residents.Find(n => n.Id == npcId);
                 if (npc != null)
                 {
                     // Assign NPC to building
@@ -233,18 +248,7 @@ namespace DNDStrongholdApp.Services
             }
 
             // Update construction progress
-            building.UpdateConstructionProgress(_currentStronghold.NPCs);
-            
-            // Add journal entry
-            _currentStronghold.Journal.Add(new JournalEntry(
-                _currentStronghold.CurrentWeek,
-                _currentStronghold.YearsSinceFoundation,
-                JournalEntryType.Event,
-                $"Workers Assigned to {building.Name}",
-                $"{building.AssignedWorkers.Count} workers have been assigned to {building.Name}."
-            ));
-            
-            OnGameStateChanged();
+            building.UpdateConstructionProgress(residents);
         }
 
         // Assign construction crew to a building
@@ -260,8 +264,26 @@ namespace DNDStrongholdApp.Services
             var building = _currentStronghold.Buildings.Find(b => b.Id == buildingId);
             if (building == null) return;
             
+            SetCrew(building, _currentStronghold.NPCs, npcIds);
+            // Add journal entry if crew was assigned
+            if (building.DedicatedConstructionCrew.Count > 0)
+            {
+                _currentStronghold.Journal.Add(new JournalEntry(
+                    _currentStronghold.CurrentWeek,
+                    _currentStronghold.YearsSinceFoundation,
+                    JournalEntryType.Event,
+                    $"Construction Crew Assigned to {building.Name}",
+                    $"{building.DedicatedConstructionCrew.Count} workers have been assigned to the dedicated construction crew for {building.Name}."
+                ));
+            }
+
+            OnGameStateChanged();
+        }
+
+        internal static void SetCrew(Building building, List<NPC> residents, List<string> npcIds)
+        {
             // Clear existing construction crew assignments from NPCs
-            foreach (var npc in _currentStronghold.NPCs)
+            foreach (var npc in residents)
             {
                 if (building.DedicatedConstructionCrew.Contains(npc.Id))
                 {
@@ -280,34 +302,20 @@ namespace DNDStrongholdApp.Services
             // Update NPC assignments
             foreach (var npcId in building.DedicatedConstructionCrew)
             {
-                var npc = _currentStronghold.NPCs.Find(n => n.Id == npcId);
+                var npc = residents.Find(n => n.Id == npcId);
                 if (npc != null)
                 {
                     npc.Assignment = new NPCAssignment
                     {
                         Type = AssignmentType.Building,
-                        TargetId = buildingId,
+                        TargetId = building.Id,
                         TargetName = building.Name + " (Construction Crew)"
                     };
                 }
             }
             
             // Update construction progress
-            building.UpdateConstructionProgress(_currentStronghold.NPCs);
-            
-            // Add journal entry if crew was assigned
-            if (building.DedicatedConstructionCrew.Count > 0)
-            {
-                _currentStronghold.Journal.Add(new JournalEntry(
-                    _currentStronghold.CurrentWeek,
-                    _currentStronghold.YearsSinceFoundation,
-                    JournalEntryType.Event,
-                    $"Construction Crew Assigned to {building.Name}",
-                    $"{building.DedicatedConstructionCrew.Count} workers have been assigned to the dedicated construction crew for {building.Name}."
-                ));
-            }
-            
-            OnGameStateChanged();
+            building.UpdateConstructionProgress(residents);
         }
 
         // Clear construction crew from a building (automatically called when construction completes)

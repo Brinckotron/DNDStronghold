@@ -151,6 +151,13 @@ namespace DNDStrongholdApp.Models
 
         // Update production based on assigned workers
         public void UpdateProduction(List<NPC> assignedNPCs, MoraleStatus moraleStatus = MoraleStatus.Fair)
+            => UpdateProductionCore(assignedNPCs, moraleStatus);
+
+        // Material allocation uses CalculateProduction, which does not exclude project staff.
+        internal void UpdateBaseProduction(List<NPC> assignedNPCs)
+            => UpdateProductionCore(assignedNPCs, null);
+
+        private void UpdateProductionCore(List<NPC> assignedNPCs, MoraleStatus? moraleStatus)
         {
             // Use scaling for current level
             ActualProduction = new List<ResourceProduction>();
@@ -222,9 +229,9 @@ namespace DNDStrongholdApp.Models
                         decimal finalProduction = baseProduction;
                         
                         // Apply morale effects only to the primary resource
-                        if (resourceType == primaryResource.resourceType)
+                        if (moraleStatus.HasValue && resourceType == primaryResource.resourceType)
                         {
-                            var (production, journalMessage) = ApplyMoraleProductionEffects(baseProduction, resourceType, moraleStatus);
+                            var (production, journalMessage) = ApplyMoraleProductionEffects(baseProduction, resourceType, moraleStatus.Value);
                             finalProduction = production;
                             
                             // Store journal message for later use (will be added by GameStateService)
@@ -770,7 +777,11 @@ namespace DNDStrongholdApp.Models
         }
 
         public List<ResourceCost> CalculateUpkeep(List<NPC> allNPCs)
+            => CalculateUpkeep(allNPCs, out _);
+
+        internal List<ResourceCost> CalculateUpkeep(List<NPC> allNPCs, out int wages)
         {
+            wages = 0;
             var upkeep = new List<ResourceCost>();
             
             if (IsFunctional())
@@ -791,6 +802,7 @@ namespace DNDStrongholdApp.Models
                     foreach (var component in GetFunctionalUpkeep(buildingInfo, assignedNPCs))
                     {
                         if (component.Total <= 0) continue;
+                        wages += component.Salaries;
                         upkeep.Add(new ResourceCost
                         {
                             ResourceType = (ResourceType)Enum.Parse(typeof(ResourceType), component.ResourceType),
@@ -827,6 +839,7 @@ namespace DNDStrongholdApp.Models
 
                 if (totalConstructionSalaries > 0)
                 {
+                    wages = totalConstructionSalaries;
                     upkeep.Add(new ResourceCost
                     {
                         ResourceType = ResourceType.Gold,

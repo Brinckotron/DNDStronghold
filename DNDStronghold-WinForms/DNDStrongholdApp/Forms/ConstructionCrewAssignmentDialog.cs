@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using DNDStrongholdApp.Models;
 using DNDStrongholdApp.Commands;
+using DNDStrongholdApp.Services;
 using System.Linq;
 
 namespace DNDStrongholdApp.Forms
@@ -14,15 +15,17 @@ namespace DNDStrongholdApp.Forms
         private ListView _availableNPCsListView;
         private ListView _assignedCrewListView;
         private Building _building;
+        private readonly AssignmentImpact _impact;
         
         public List<string> AssignedCrewIds { get; private set; } = new List<string>();
         
-        public ConstructionCrewAssignmentDialog(List<NPC> allNPCs, Building building, string operationType)
+        public ConstructionCrewAssignmentDialog(Stronghold hold, Building building, string operationType)
         {
             _building = building;
+            _impact = new AssignmentImpact(hold);
             
             // Filter NPCs using command
-            var filterCommand = new FilterNPCsCommand(allNPCs, n => 
+            var filterCommand = new FilterNPCsCommand(hold.NPCs, n =>
                 n.Assignment.Type == AssignmentType.Unassigned || 
                 (n.Assignment.Type == AssignmentType.Building && 
                  n.Assignment.TargetId == building.Id && 
@@ -64,18 +67,19 @@ namespace DNDStrongholdApp.Forms
             mainLayout.Dock = DockStyle.Fill;
             mainLayout.ColumnCount = 1;
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            mainLayout.RowCount = 4;
+            mainLayout.RowCount = 5;
             mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 80F)); // Available workers
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F)); // Assigned crew
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             
             // Info panel
             Label infoLabel = new Label();
             infoLabel.AutoSize = true;
-            infoLabel.BackColor = Color.LightYellow;
+            infoLabel.BackColor = SystemColors.Info;
             infoLabel.BorderStyle = BorderStyle.FixedSingle;
-            infoLabel.Text = "Assign up to 5 workers to a dedicated construction crew. They work on top of the normal worker slots limit and focus solely on construction.";
+            infoLabel.Text = "Double-click or press Space to move up to 5 extra workers. No Crew removes all dedicated crew without cancelling the work.";
             infoLabel.Dock = DockStyle.Fill;
             infoLabel.TextAlign = ContentAlignment.MiddleLeft;
             infoLabel.Padding = new Padding(6);
@@ -91,6 +95,7 @@ namespace DNDStrongholdApp.Forms
             _availableNPCsListView.FullRowSelect = true;
             _availableNPCsListView.MultiSelect = false;
             _availableNPCsListView.DoubleClick += AvailableWorker_DoubleClick;
+            _availableNPCsListView.KeyDown += MoveWithSpace;
             
             // Add columns
             _availableNPCsListView.Columns.Add("Name", 150);
@@ -111,6 +116,7 @@ namespace DNDStrongholdApp.Forms
             _assignedCrewListView.FullRowSelect = true;
             _assignedCrewListView.MultiSelect = false;
             _assignedCrewListView.DoubleClick += AssignedWorker_DoubleClick;
+            _assignedCrewListView.KeyDown += MoveWithSpace;
             
             // Add columns
             _assignedCrewListView.Columns.Add("Name", 180);
@@ -130,7 +136,7 @@ namespace DNDStrongholdApp.Forms
             okButton.Text = "OK";
             okButton.DialogResult = DialogResult.OK;
             okButton.Width = 75;
-            okButton.Click += OkButton_Click;
+            okButton.Click += (_, _) => AssignedCrewIds = _impact.CommitWorkerIds.ToList();
             
             Button skipButton = new Button();
             skipButton.Text = "No Crew";
@@ -144,7 +150,8 @@ namespace DNDStrongholdApp.Forms
             mainLayout.Controls.Add(infoLabel, 0, 0);
             mainLayout.Controls.Add(availableGroup, 0, 1);
             mainLayout.Controls.Add(crewGroup, 0, 2);
-            mainLayout.Controls.Add(buttonPanel, 0, 3);
+            mainLayout.Controls.Add(_impact, 0, 3);
+            mainLayout.Controls.Add(buttonPanel, 0, 4);
             
             this.Controls.Add(mainLayout);
             this.AcceptButton = okButton;
@@ -186,6 +193,14 @@ namespace DNDStrongholdApp.Forms
             UpdateCrewGroupText();
         }
         
+        private void MoveWithSpace(object? sender, KeyEventArgs e)
+        {
+            if (e.KeyCode != Keys.Space) return;
+            e.SuppressKeyPress = true;
+            if (sender == _availableNPCsListView) AssignWorkerToCrew();
+            else UnassignWorkerFromCrew();
+        }
+
         private void AvailableWorker_DoubleClick(object sender, EventArgs e)
         {
             if (_availableNPCsListView.SelectedItems.Count > 0 && _assignedCrewListView.Items.Count < 5)
@@ -236,6 +251,8 @@ namespace DNDStrongholdApp.Forms
                 
                 _assignedCrewListView.Items.Add(crewItem);
                 _availableNPCsListView.Items.Remove(selectedItem);
+                crewItem.Selected = crewItem.Focused = true;
+                crewItem.EnsureVisible();
                 
                 UpdateCrewGroupText();
             }
@@ -281,6 +298,8 @@ namespace DNDStrongholdApp.Forms
                 
                 _availableNPCsListView.Items.Insert(insertIndex, availableItem);
                 _assignedCrewListView.Items.Remove(selectedItem);
+                availableItem.Selected = availableItem.Focused = true;
+                availableItem.EnsureVisible();
                 
                 UpdateCrewGroupText();
             }
@@ -304,23 +323,15 @@ namespace DNDStrongholdApp.Forms
         
         private void UpdateCrewGroupText()
         {
-            ((GroupBox)_assignedCrewListView.Parent).Text = $"Construction Crew ({_assignedCrewListView.Items.Count}/5)";
-        }
-        
-        private void OkButton_Click(object sender, EventArgs e)
-        {
-            // Save assigned crew member IDs
-            AssignedCrewIds.Clear();
-            foreach (ListViewItem item in _assignedCrewListView.Items)
-            {
-                AssignedCrewIds.Add((string)item.Tag);
-            }
+            var ids = _assignedCrewListView.Items.Cast<ListViewItem>().Select(i => (string)i.Tag!).ToList();
+            _assignedCrewListView.Parent!.Text = $"Construction Crew ({ids.Count}/5)";
+            var preview = _impact.ShowDraft(new(_building.Id, AssignmentOperation.Crew, ids));
+            ((Button)AcceptButton!).Enabled = preview.Issue == null;
         }
         
         private void SkipButton_Click(object sender, EventArgs e)
         {
-            // Don't assign any crew members
-            AssignedCrewIds.Clear();
+            AssignedCrewIds = _impact.ShowDraft(new(_building.Id, AssignmentOperation.Crew, [])).CommitWorkerIds.ToList();
         }
     }
 } 

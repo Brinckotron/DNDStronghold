@@ -1901,7 +1901,7 @@ public partial class MainDashboard
                         building.UpdateConstructionProgress(_stronghold.NPCs);
                         
                         // Show construction crew assignment dialog for upgrade
-                        using (var crewDialog = new ConstructionCrewAssignmentDialog(_stronghold.NPCs, building, "Upgrade"))
+                        using (var crewDialog = new ConstructionCrewAssignmentDialog(_stronghold, building, "Upgrade"))
                         {
                             if (crewDialog.ShowDialog(this) == DialogResult.OK && crewDialog.AssignedCrewIds.Count > 0)
                             {
@@ -2009,7 +2009,7 @@ public partial class MainDashboard
                 if (_gameStateService.StartBuildingRepair(_selectedBuildingId))
                 {
                     // Show construction crew assignment dialog for repair
-                    using (var crewDialog = new ConstructionCrewAssignmentDialog(_stronghold.NPCs, building, "Repair"))
+                    using (var crewDialog = new ConstructionCrewAssignmentDialog(_stronghold, building, "Repair"))
                     {
                         if (crewDialog.ShowDialog(this) == DialogResult.OK && crewDialog.AssignedCrewIds.Count > 0)
                         {
@@ -2064,7 +2064,7 @@ public partial class MainDashboard
             .Where(npc => npc != null)
             .ToList();
 
-        using (var dialog = new WorkerAssignmentDialog(building, _stronghold.NPCs))
+        using (var dialog = new WorkerAssignmentDialog(building, _stronghold))
         {
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
@@ -2108,7 +2108,7 @@ public partial class MainDashboard
             _ => "Construction"
         };
 
-        using (var crewDialog = new ConstructionCrewAssignmentDialog(_stronghold.NPCs, building, operationType))
+        using (var crewDialog = new ConstructionCrewAssignmentDialog(_stronghold, building, operationType))
         {
             if (crewDialog.ShowDialog(this) == DialogResult.OK)
             {

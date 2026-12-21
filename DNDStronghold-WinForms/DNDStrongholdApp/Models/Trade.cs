@@ -32,6 +32,8 @@ namespace DNDStrongholdApp.Models
 
     public class TradeResourceRate
     {
+        internal TradeResourceRate Copy() => (TradeResourceRate)MemberwiseClone();
+
         public ResourceType ResourceType { get; set; }
         public decimal BuyRate { get; set; } = 1m;
         public decimal SellRate { get; set; } = 1m;
@@ -82,6 +84,15 @@ namespace DNDStrongholdApp.Models
         public string Notes { get; set; } = string.Empty;
 
         public bool IsOccupied => !string.IsNullOrEmpty(ActiveMissionProjectId);
+
+        internal TradeRoute CopyForCargo()
+        {
+            var copy = (TradeRoute)MemberwiseClone();
+            copy.Rates = Rates.Select(r => r.Copy()).ToList();
+            copy.CurrentDemand = [.. CurrentDemand];
+            copy.Specialty = [.. Specialty];
+            return copy;
+        }
 
         public TradeResourceRate GetRate(ResourceType type)
         {

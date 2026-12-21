@@ -34,7 +34,7 @@ namespace DNDStrongholdApp.Services
         /// Alive, present, and not sick or injured. Assigned project workers stay
         /// BuildingAssigned or ProjectAssigned while they work.
         /// </summary>
-        private static bool CanWorkProject(NPC? npc)
+        internal static bool CanWorkProject(NPC? npc)
         {
             if (npc == null || !npc.IsAlive) return false;
             if (npc.States != null && npc.States.Count > 0) return false;

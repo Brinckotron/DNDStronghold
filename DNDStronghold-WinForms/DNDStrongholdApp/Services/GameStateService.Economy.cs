@@ -71,13 +71,13 @@ namespace DNDStrongholdApp.Services
         }
 
         // Calculate NPC food consumption and add to resource tracking
-        private void CalculateNPCFoodConsumption()
+        private static void CalculateNPCFoodConsumption(Stronghold hold)
         {
-            var foodResource = _currentStronghold.Resources.Find(r => r.Type == ResourceType.Food);
+            var foodResource = hold.Resources.Find(r => r.Type == ResourceType.Food);
             if (foodResource != null)
             {
                 int totalFoodConsumption = 0;
-                foreach (var npc in _currentStronghold.NPCs)
+                foreach (var npc in hold.NPCs)
                 {
                     var foodUpkeep = npc.UpkeepCost.Find(c => c.ResourceType == ResourceType.Food);
                     if (foodUpkeep != null)
@@ -104,7 +104,7 @@ namespace DNDStrongholdApp.Services
         }
 
         // Calculate actual food consumption for an NPC based on their hunger/rationing state
-        private int GetNPCActualFoodConsumption(NPC npc, int baseFoodNeed)
+        private static int GetNPCActualFoodConsumption(NPC npc, int baseFoodNeed)
         {
             return npc.RationLevel switch
             {
@@ -378,14 +378,14 @@ namespace DNDStrongholdApp.Services
             OnGameStateChanged();
         }
 
-        private void ApplyStandingAdjustments()
+        private static void ApplyStandingAdjustments(Stronghold hold)
         {
-            _currentStronghold.StandingAdjustments ??= new List<StandingAdjustment>();
-            foreach (var adj in _currentStronghold.StandingAdjustments)
+            hold.StandingAdjustments ??= new List<StandingAdjustment>();
+            foreach (var adj in hold.StandingAdjustments)
             {
                 if (adj.Amount <= 0) continue;
                 if (!adj.UntilRemoved && adj.WeeksRemaining <= 0) continue;
-                var resource = _currentStronghold.Resources.Find(r => r.Type == adj.ResourceType);
+                var resource = hold.Resources.Find(r => r.Type == adj.ResourceType);
                 if (resource == null) continue;
 
                 string name = string.IsNullOrWhiteSpace(adj.Name) ? "Adjustment" : adj.Name.Trim();

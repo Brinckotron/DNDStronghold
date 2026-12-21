@@ -395,12 +395,13 @@ namespace DNDStrongholdApp.Services
         }
 
         public static bool CanFight(NPC npc, Stronghold stronghold)
+            => CanFightAtHome(npc) && !IsAway(npc, stronghold);
+
+        internal static bool CanFightAtHome(NPC npc)
         {
             if (npc == null || !npc.IsAlive) return false;
             if (HasState(npc, NPCStateType.Sick) || HasState(npc, NPCStateType.GravelyInjured))
                 return false;
-            if (IsAway(npc, stronghold)) return false;
-
             int skill = ProjectResolutionService.GetSkillLevel(npc, "Combat") + npc.SpellcastingLevel;
             if (skill <= 0 && IsImpaired(npc))
                 return false;
@@ -610,7 +611,7 @@ namespace DNDStrongholdApp.Services
                 && IsAssignedToProject(npc, building.CurrentProject);
         }
 
-        private static bool IsAwayProject(string? name)
+        internal static bool IsAwayProject(string? name)
         {
             if (string.IsNullOrWhiteSpace(name)) return false;
             return AwayProjects.Any(p => string.Equals(p, name, StringComparison.OrdinalIgnoreCase));
