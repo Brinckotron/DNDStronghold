@@ -16,6 +16,8 @@
 
 ## Conventions to know
 
+- For every new or changed gameplay mechanic, trace what players need to know before a decision, while it is active and after resolution. Update each relevant surface: assignment previews, resource forecasts, project availability and trade guidance, morale and reputation details, and Weekly Reports. Explain costs, blockers, timing and uncertainty using shared rules, without rerolling or mutating state. Keep history tied to recorded facts. Test the explanation against actual outcomes and document applicable surfaces and verification in the handoff.
+
 - `BuildingData.json` is owned by `BuildingTypeService`: it loads once, shares the parsed catalog via `GetBuildingData()`, and persists via `SaveBuildingData()`. Do not read the file anywhere else. The service probes the project's source `Data/` folder first, so the app and the building data editor use the same file.
 - Saves are versioned: `Stronghold.SaveVersion` is stamped on save; all old-format fix-ups live in `GameStateService.MigrateSave` (`GameStateService.SaveLoad.cs`). Bump `GameStateService.CurrentSaveVersion` when saved data changes meaning.
 - `Random.Shared` is used in ~100 places with no seedable RNG; tests must check ranges or force 0%/100% chances.

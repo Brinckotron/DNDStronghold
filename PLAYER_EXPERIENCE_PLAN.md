@@ -1,6 +1,6 @@
 # Stronghold player experience: implementation handoff
 
-**Status: Phases 0, 0B, 0C, 1A, 1B, 2, 3 and 4 closed. Phase 5 not started.** Target: .NET 8 WinForms. Based on the four priorities in [the user system map](USER_SYSTEM_MAP.md), not the abandoned React implementation plan. Use the [Phase 0B closeout](PLAYER_EXPERIENCE_BASELINE/0B/README.md) as the desktop baseline. Original review at `47d68ab`; use method names below rather than line numbers.
+**Status: All phases closed.** See the [integrated walkthrough and verification limits](PLAYER_EXPERIENCE_BASELINE/5/README.md). Target: .NET 8 WinForms. Based on the four priorities in [the user system map](USER_SYSTEM_MAP.md), not the abandoned React implementation plan. Use the [Phase 0B closeout](PLAYER_EXPERIENCE_BASELINE/0B/README.md) as the desktop baseline. Original review at `47d68ab`; use method names below rather than line numbers.
 
 ## Delivery order
 
@@ -166,10 +166,11 @@ Prioritize readable text, efficient use of space and clear decisions over unifor
 
 ## 5. Integrated release checklist
 
-- [ ] Start with a disposable populated hold. Save a checkpoint. Preview a worker change, cancel, repeat and commit. Trace the difference through Resources and Weekly Report. Start a route or caravan through Trade, inspect the forecast, then advance and compare actuals with known uncertainties.
-- [ ] Resolve a decision or raid if one occurs. Check crew availability, morale explanations and route state. Save under a new name, reload and verify the same campaign facts. Reopen an archived report and confirm no current-state data leaked in.
-- [ ] Run build and full tests again. From the app folder run `dotnet run -- sim` using disposable output if a previous `sim-week30.txt` must be preserved. Verify week 30 and no exceptions, not a specific random outcome. Simulation does not exercise dialog layout.
-- [ ] Review the diff for unrelated changes, accidental catalog/saves, duplicate event handlers and new warnings. Update `USER_SYSTEM_MAP.md` only for shipped behavior. Record evidence below or in the implementation handoff. Do not report a visual pass from a successful build alone.
+- [x] Make player-facing explanations a permanent requirement in `AGENTS.md` for every gameplay change. Trace relevant previews, forecasts, project and trade guidance, morale and reputation effects, and recorded outcomes; test them against gameplay.
+- [x] Start with a disposable populated hold. Save a checkpoint. Preview a worker change, cancel, repeat and commit. Trace the difference through Resources and Weekly Report. Start a route or caravan through Trade, inspect the forecast, then advance and compare actuals with known uncertainties.
+- [x] Resolve a decision or raid if one occurs. Check crew availability, morale explanations and route state. Save under a new name, reload and verify the same campaign facts. Reopen an archived report and confirm no current-state data leaked in.
+- [x] Run build and full tests again. From the app folder run `dotnet run -- sim` using disposable output if a previous `sim-week30.txt` must be preserved. Verify week 30 and no exceptions, not a specific random outcome. Simulation does not exercise dialog layout.
+- [x] Review the diff for unrelated changes, accidental catalog/saves, duplicate event handlers and new warnings. Update `USER_SYSTEM_MAP.md` only for shipped behavior. Record evidence below or in the implementation handoff. Do not report a visual pass from a successful build alone.
 
 | Batch | Behavior/tests | Small / normal / scaled screenshots | DM and keyboard | Remaining issues / next item |
 |---|---|---|---|---|
@@ -181,4 +182,4 @@ Prioritize readable text, efficient use of space and clear decisions over unifor
 | 2 | 477 warnings, 0 errors; 848 passed; populated simulation reached week 30 | [4 before](PLAYER_EXPERIENCE_BASELINE/2/before) / [13 after](PLAYER_EXPERIENCE_BASELINE/2/after) at 125% | DM off/on; Tab, Enter, Space, Escape, focus return and navigation | [Verification limits](PLAYER_EXPERIENCE_BASELINE/2/README.md); Phase 3 next |
 | 3 | 476 warnings, 0 errors; 857 passed; first route and dispatch checked; simulation reached week 30 | [6 before](PLAYER_EXPERIENCE_BASELINE/3/before) / [22 after](PLAYER_EXPERIENCE_BASELINE/3/after) at 125% | DM off/on, Tab/Enter/Space/Escape, route shortcuts and nested cancellation | [Verification limits](PLAYER_EXPERIENCE_BASELINE/3/README.md); Phase 4 next |
 | 4 | 476 warnings, 0 errors; 883 passed; simulation reached week 30 | [5 before](PLAYER_EXPERIENCE_BASELINE/4/before) / [16 after](PLAYER_EXPERIENCE_BASELINE/4/after) at 125% | DM off/on, Tab/Enter/Space/Escape, focus return, rations and Trade | [Verification limits](PLAYER_EXPERIENCE_BASELINE/4/README.md); Phase 5 next |
-| 5 | Pending | Pending | Pending | |
+| 5 | 476 warnings, 0 errors; 883 passed; 517 gold forecast and actual; reload and archive passed; simulation reached week 30 | [15 integrated views at 125%](PLAYER_EXPERIENCE_BASELINE/5/README.md) | DM off/on, Space/Escape and forecast focus return | No open phase; compatibility limits in walkthrough |

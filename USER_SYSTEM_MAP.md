@@ -165,6 +165,7 @@ Enable **Tools > DM Mode** to reveal these controls. The first group changes the
 
 ## What was verified
 
+- [Integrated walkthrough](PLAYER_EXPERIENCE_BASELINE/5/README.md): the Trade Office worker preview matched Resources and the latest report. Dispatch changed stock once and left expected cargo separate. After advancing and reloading, the earlier report still used its own saved outlook. The final suite passed all 883 tests. The following checks describe the original baseline.
 - Opened the running WinForms app with the populated `p1` scenario and selected all eight tabs using Windows UI Automation. Traced the menu, dialogs, turn order and system interactions in the implementation. Did not click every dialog branch or save changes through the shared editors.
 - `dotnet test DNDStronghold-WinForms/DNDStrongholdApp.Tests`: 818 passed, none failed or skipped. The suite exercises rules and persistence; it is not a usability study or an end-to-end test of every form.
 - One isolated `sim` run reached week 30 without exceptions: two routes, one raid, 27 living residents, no departures, minimum food zero. The simulation uses scripted choices and bypasses interactive prompts. Random results vary; this is an example, not a balance estimate.
