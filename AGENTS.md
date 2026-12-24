@@ -20,6 +20,7 @@
 - Saves are versioned: `Stronghold.SaveVersion` is stamped on save; all old-format fix-ups live in `GameStateService.MigrateSave` (`GameStateService.SaveLoad.cs`). Bump `GameStateService.CurrentSaveVersion` when saved data changes meaning.
 - `Random.Shared` is used in ~100 places with no seedable RNG; tests must check ranges or force 0%/100% chances.
 - Dice rolls the DM enters come through table-roll prompts; raid detection is deliberately not a roll (stealth vs perception, watchtowers win ties).
+- When adding or changing a morale or reputation mechanic, include its player-facing effect in Dashboard > Morale and reputation. Reuse the gameplay calculation in a stateless `IStandingEffect` provider; the app discovers providers automatically. Test the displayed result against the rule. See `PLAYER_EXPERIENCE_BASELINE/4/README.md` for the extension contract.
 
 ## Documentation warnings
 

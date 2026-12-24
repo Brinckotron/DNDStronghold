@@ -71,6 +71,25 @@ public partial class MainDashboard
         tab.Controls.Add(mainLayout);
     }
 
+    private string StandingSummary() =>
+        $"Morale {_stronghold.CurrentMorale}/100 ({_gameStateService.GetMoraleStatus()})  |  Reputation {_stronghold.Reputation}";
+
+    private void ShowStandingDetails(LinkLabel origin)
+    {
+        using var dialog = new StandingDetailsDialog(_stronghold);
+        if (dialog.ShowDialog(this) == DialogResult.OK)
+        {
+            if (dialog.NavigateTo == StandingTab.Reputation)
+            {
+                ShowTradeInTab();
+                return;
+            }
+            if (dialog.NavigateTo == StandingTab.Morale)
+                ShowRationingDialog(CheckForFoodShortage());
+        }
+        origin.Focus();
+    }
+
     private GroupBox CreateStrongholdInfoPanel(out TableLayoutPanel outer, out Panel managePanel)
     {
         GroupBox groupBox = new GroupBox();
@@ -108,8 +127,20 @@ public partial class MainDashboard
         layout.Controls.Add(new Label { Text = "Level:", TextAlign = ContentAlignment.MiddleRight, AutoSize = true }, 0, 2);
         layout.Controls.Add(new Label { Text = _stronghold.Level.ToString(), TextAlign = ContentAlignment.MiddleLeft, Tag = "StrongholdLevel", AutoSize = true }, 1, 2);
         
-        layout.Controls.Add(new Label { Text = "Morale:", TextAlign = ContentAlignment.MiddleRight, AutoSize = true }, 0, 3);
-        layout.Controls.Add(new Label { Text = $"{_stronghold.CurrentMorale}/100", TextAlign = ContentAlignment.MiddleLeft, Tag = "StrongholdMorale", AutoSize = true }, 1, 3);
+        var standing = new LinkLabel
+        {
+            Text = StandingSummary(), Tag = "StrongholdMorale", AutoSize = true,
+            Dock = DockStyle.Fill, TabStop = true, UseMnemonic = false, LinkColor = SystemColors.HotTrack
+        };
+        standing.LinkClicked += (_, _) => ShowStandingDetails(standing);
+        standing.KeyDown += (_, e) =>
+        {
+            if (e.KeyData != Keys.Space) return;
+            e.SuppressKeyPress = true;
+            ShowStandingDetails(standing);
+        };
+        layout.Controls.Add(standing, 0, 3);
+        layout.SetColumnSpan(standing, 2);
 
         layout.Controls.Add(new Label { Text = "Status:", TextAlign = ContentAlignment.MiddleRight, AutoSize = true }, 0, 4);
         layout.Controls.Add(new Label
@@ -490,22 +521,7 @@ public partial class MainDashboard
             if (nameLabel != null) nameLabel.Text = _stronghold.Name;
             if (locationLabel != null) locationLabel.Text = _stronghold.Location;
             if (levelLabel != null) levelLabel.Text = _stronghold.Level.ToString();
-            if (moraleLabel != null)
-            {
-                var moraleStatus = _gameStateService.GetMoraleStatus();
-                moraleLabel.Text = $"{_stronghold.CurrentMorale}/100 ({moraleStatus})";
-                
-                // Color coding based on morale level
-                moraleLabel.ForeColor = moraleStatus switch
-                {
-                    MoraleStatus.Excellent => Color.DarkGreen,
-                    MoraleStatus.Good => Color.Green,
-                    MoraleStatus.Fair => Color.Black,
-                    MoraleStatus.Poor => Color.Orange,
-                    MoraleStatus.Critical => Color.Red,
-                    _ => Color.Black
-                };
-            }
+            if (moraleLabel != null) moraleLabel.Text = StandingSummary();
 
             if (bankruptcyLabel != null)
             {

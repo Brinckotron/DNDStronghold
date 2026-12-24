@@ -33,7 +33,7 @@ namespace DNDStrongholdApp.Forms
                 Dock = DockStyle.Fill,
                 AutoSize = true,
                 Padding = new Padding(10, 8, 10, 0),
-                Text = "Pick a catalog destination, or create a custom route with its own rates, demand, and specialty."
+                Text = $"Your reputation: {_stronghold.Reputation}. Choose a settlement or create a custom route."
             };
 
             _list = new ListView
@@ -47,8 +47,8 @@ namespace DNDStrongholdApp.Forms
             _list.Columns.Add("Destination", 160);
             _list.Columns.Add("Type", 80);
             _list.Columns.Add("Weeks", 70);
-            _list.Columns.Add("Status", 220);
-            DesktopLayout.Columns(_list, 31, 17, 13, 39);
+            _list.Columns.Add("Reputation (yours / required)", 220);
+            DesktopLayout.Columns(_list, 29, 16, 12, 43);
             _list.DoubleClick += (_, _) => TryAcceptSelected();
 
             _useButton = new Button { Text = "Use selected", Size = new Size(120, 32) };
@@ -77,17 +77,15 @@ namespace DNDStrongholdApp.Forms
                 bool open = TradeService.HasOpenRouteTo(_stronghold, dest.Id);
                 bool pending = TradeService.HasPendingEstablish(_stronghold, dest.Id);
                 bool locked = TradeService.ReputationBlocks(_stronghold, dest);
-                string status = open
-                    ? "Already established"
-                    : pending
-                        ? "Being established"
-                    : locked
-                        ? $"Need Reputation {dest.MinReputation}"
-                        : "Available";
+                string reason = open ? "Already established"
+                    : pending ? "Being established"
+                    : locked ? $"Need {dest.MinReputation - (long)_stronghold.Reputation} more"
+                    : _stronghold.WaivedDestinationIds?.Contains(dest.Id) == true ? "Requirement waived"
+                    : "Available";
                 var item = new ListViewItem(dest.Name);
                 item.SubItems.Add(dest.SettlementType.ToString());
                 item.SubItems.Add(dest.DistanceWeeks.ToString());
-                item.SubItems.Add(status);
+                item.SubItems.Add($"{_stronghold.Reputation} / {dest.MinReputation} - {reason}");
                 item.Tag = dest;
                 if (open || pending || locked)
                     item.ForeColor = Color.Gray;

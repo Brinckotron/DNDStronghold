@@ -50,13 +50,12 @@ namespace DNDStrongholdApp.Services
             _currentStronghold.TemporaryMoraleEffects ??= new List<TemporaryMoraleEffect>();
 
             // 1. Update baseline based on current structural conditions
-            UpdateMoraleBaseline();
-
-            bool held = _currentStronghold.MoraleHoldWeeks != 0;
-            int totalDrift = 0;
+            var trend = MoraleTrend.From(_currentStronghold);
+            _currentStronghold.MoraleBaseline = trend.Baseline;
+            bool held = trend.HoldWeeks != 0;
+            int totalDrift = trend.Drift;
             if (!held)
             {
-                totalDrift = CalculateBaseDrift() + GetConditionModifiers();
                 _currentStronghold.CurrentMorale = Math.Clamp(
                     _currentStronghold.CurrentMorale + totalDrift, 0, 100);
             }
@@ -128,35 +127,8 @@ namespace DNDStrongholdApp.Services
         // Update morale baseline based on structural conditions
         private void UpdateMoraleBaseline()
         {
-            int newBaseline = 50; // Default neutral
-            
-            // Starving NPCs temporarily lower baseline
-            int starvingCount = _currentStronghold.NPCs.Count(n => n.HungerState == HungerStatus.Starving);
-            newBaseline -= starvingCount * 2;
-            
-            // Morale buildings permanently raise baseline
-            var moraleBuildings = _currentStronghold.Buildings.Where(b => b.MoraleBonus > 0);
-            newBaseline += moraleBuildings.Sum(b => b.MoraleBonus);
-            
-            // Apply temporary effects
             _currentStronghold.TemporaryMoraleEffects ??= new List<TemporaryMoraleEffect>();
-            foreach (var effect in _currentStronghold.TemporaryMoraleEffects)
-            {
-                newBaseline += effect.MoraleBonus;
-            }
-            
-            _currentStronghold.MoraleBaseline = Math.Clamp(newBaseline, 0, 100);
-        }
-
-        // Calculate base drift toward baseline
-        private int CalculateBaseDrift()
-        {
-            if (_currentStronghold.CurrentMorale > _currentStronghold.MoraleBaseline)
-                return -Math.Min(3, _currentStronghold.CurrentMorale - _currentStronghold.MoraleBaseline); // Drift down
-            else if (_currentStronghold.CurrentMorale < _currentStronghold.MoraleBaseline)
-                return Math.Min(3, _currentStronghold.MoraleBaseline - _currentStronghold.CurrentMorale); // Drift up
-            else
-                return 0; // At baseline
+            _currentStronghold.MoraleBaseline = MoraleTrend.From(_currentStronghold).Baseline;
         }
 
         // Weekly morale from stronghold events still running, applied after this week's drift.
@@ -164,27 +136,7 @@ namespace DNDStrongholdApp.Services
         private int GetEventModifiers()
         {
             _currentStronghold.ActiveEvents ??= new List<ActiveStrongholdEvent>();
-            int drift = 0;
-            foreach (var ev in _currentStronghold.ActiveEvents)
-            {
-                if (!ev.UntilRemoved && ev.WeeksRemaining <= 0) continue;
-                drift += ev.WeeklyMorale;
-            }
-            return drift;
-        }
-
-        // Get condition-based morale modifiers
-        private int GetConditionModifiers()
-        {
-            int drift = 0;
-            
-            // Starving NPCs reduce morale
-            int starvingCount = _currentStronghold.NPCs.Count(n => n.HungerState == HungerStatus.Starving);
-            drift -= starvingCount * 1;
-            
-            // TODO: Add active morale projects, building conditions, etc.
-            
-            return drift;
+            return MoraleTrend.WeeklyEvents(_currentStronghold).Sum(e => e.WeeklyMorale);
         }
 
         // Process temporary morale effects (reduce duration)
@@ -207,14 +159,7 @@ namespace DNDStrongholdApp.Services
         // Get current morale status
         public MoraleStatus GetMoraleStatus()
         {
-            return _currentStronghold.CurrentMorale switch
-            {
-                >= 81 => MoraleStatus.Excellent,
-                >= 61 => MoraleStatus.Good,
-                >= 41 => MoraleStatus.Fair,
-                >= 21 => MoraleStatus.Poor,
-                _ => MoraleStatus.Critical
-            };
+            return MoraleTrend.Status(_currentStronghold.CurrentMorale);
         }
 
         // Add temporary morale effect

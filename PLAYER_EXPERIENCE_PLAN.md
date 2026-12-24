@@ -1,6 +1,6 @@
 # Stronghold player experience: implementation handoff
 
-**Status: Phases 0, 0B, 0C, 1A, 1B, 2 and 3 closed. Phase 4 not started.** Target: .NET 8 WinForms. Based on the four priorities in [the user system map](USER_SYSTEM_MAP.md), not the abandoned React implementation plan. Use the [Phase 0B closeout](PLAYER_EXPERIENCE_BASELINE/0B/README.md) as the desktop baseline. Original review at `47d68ab`; use method names below rather than line numbers.
+**Status: Phases 0, 0B, 0C, 1A, 1B, 2, 3 and 4 closed. Phase 5 not started.** Target: .NET 8 WinForms. Based on the four priorities in [the user system map](USER_SYSTEM_MAP.md), not the abandoned React implementation plan. Use the [Phase 0B closeout](PLAYER_EXPERIENCE_BASELINE/0B/README.md) as the desktop baseline. Original review at `47d68ab`; use method names below rather than line numbers.
 
 ## Delivery order
 
@@ -155,11 +155,12 @@ Prioritize readable text, efficient use of space and clear decisions over unifor
 
 **Implementation surface:** `MainDashboard.DashboardTab.cs`, `MainDashboard.DmTools.cs`, `Services/GameStateService.Morale.cs`, `Models/Building.cs`, `Services/TableRollMath.cs`, `Services/TradeService.cs`, `Services/TradeDestinationService.cs`, `Services/ProjectResolutionService.cs`. Suggested new view: `Forms/StandingDetailsDialog.cs` titled **Morale and reputation**.
 
-- [ ] Dashboard currently has seven information rows beside management actions in a 30% height region. Replace the existing morale display with a keyboard-focusable summary showing both values, e.g. `Morale 50/100 | Reputation 10`. In compact mode use two measured lines or a short labeled link with both numbers. Do not append an eighth fixed row. Let the information body scroll if necessary; keep solvency, defense, perception, rationing, payroll and DM Adjust morale accessible.
-- [ ] Open a read-only, resizable two-tab dialog. **Morale** shows current status, resting point, drift direction, hold state, starvation, timed effects and known weekly effects. Explain which parts a hold suppresses and which events still apply. Link to rations for starvation. Do not expose DM-only text or adjustment controls.
-- [ ] Extract reusable pure calculations where necessary: `GetMoraleBaseline` currently writes state. Explain actual primary production bonus/penalty odds using the same source as `ApplyMoraleProductionEffects`, without rolling. Keep status thresholds distinct from `TableRollMath.MoraleBand` (e.g. 60 is Fair but has a +1 configured roll bonus). Never imply a universal d20 bonus or starvation departure protection.
-- [ ] **Reputation** shows current value, configured roll band, actual non-gold outbound trade modifier, Trade Fair contribution and next locked catalog destination(s) with points missing. Use `ReputationBlocks`, waivers, open/pending route checks and `GetDestinations()`. Handle ties and no remaining locks. Do not call a reputation threshold a guaranteed unlock if other requirements remain.
-- [ ] Link to Trade using batch 3 navigation. In the destination picker display current vs required reputation with a textual reason, including a waiver when applicable. Preserve custom destination and cancel behavior. Refresh after decisions, DM edits, save/load and week changes without reprocessing effects. Show historical changes only where already recorded.
+- [x] Replace the existing morale row with a keyboard-focusable link showing both values. Retain scrollable stats, management and DM actions.
+- [x] Open read-only, resizable Morale and Reputation tabs. Explain resting point, drift, holds, starvation, timed and recurring effects. Link to rations without exposing DM controls or private notes.
+- [x] Share pure trend and primary production rules with gameplay. Keep status separate from configured roll bands (60 is Fair but +1); no rerolls or implied starvation protection.
+- [x] Show non-gold outbound terms, Trade Fair contribution, roll band and nearest locked catalog destinations, accounting for ties, waivers, open/pending routes and no remaining locks.
+- [x] Open Trade through existing navigation. Show current and required reputation and reasons in the picker. Preserve custom routes and cancellation. Refresh with game state; only use recorded history.
+- [x] Discover additional `IStandingEffect` implementations without editing the dialog. [Extension contract and verification](PLAYER_EXPERIENCE_BASELINE/4/README.md).
 
 **Gate:** Test both sides of morale status and roll boundaries, held drift with event modifiers, temporary effects, reputation bands and caps, waived/locked/tied destinations, and no remaining locked settlement. Check opening and closing does not change morale, baseline, stock or journal. Toggle DM visibility and run the visual checks.
 
@@ -179,5 +180,5 @@ Prioritize readable text, efficient use of space and clear decisions over unifor
 | 1B | Closed: 477 warnings, 0 errors; 837 passed; Fair rates and modal commits checked | [8 before](PLAYER_EXPERIENCE_BASELINE/1B/before) / [23 after](PLAYER_EXPERIENCE_BASELINE/1B/after) at 125% | DM off/on, double-click handlers, Tab/Enter/Space/Escape, details focus return | [Verification limits](PLAYER_EXPERIENCE_BASELINE/1B/README.md); Phase 2 next |
 | 2 | 477 warnings, 0 errors; 848 passed; populated simulation reached week 30 | [4 before](PLAYER_EXPERIENCE_BASELINE/2/before) / [13 after](PLAYER_EXPERIENCE_BASELINE/2/after) at 125% | DM off/on; Tab, Enter, Space, Escape, focus return and navigation | [Verification limits](PLAYER_EXPERIENCE_BASELINE/2/README.md); Phase 3 next |
 | 3 | 476 warnings, 0 errors; 857 passed; first route and dispatch checked; simulation reached week 30 | [6 before](PLAYER_EXPERIENCE_BASELINE/3/before) / [22 after](PLAYER_EXPERIENCE_BASELINE/3/after) at 125% | DM off/on, Tab/Enter/Space/Escape, route shortcuts and nested cancellation | [Verification limits](PLAYER_EXPERIENCE_BASELINE/3/README.md); Phase 4 next |
-| 4 | Pending | Pending | Pending | |
+| 4 | 476 warnings, 0 errors; 883 passed; simulation reached week 30 | [5 before](PLAYER_EXPERIENCE_BASELINE/4/before) / [16 after](PLAYER_EXPERIENCE_BASELINE/4/after) at 125% | DM off/on, Tab/Enter/Space/Escape, focus return, rations and Trade | [Verification limits](PLAYER_EXPERIENCE_BASELINE/4/README.md); Phase 5 next |
 | 5 | Pending | Pending | Pending | |

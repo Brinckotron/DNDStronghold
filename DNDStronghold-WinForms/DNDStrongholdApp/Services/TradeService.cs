@@ -16,9 +16,11 @@ namespace DNDStrongholdApp.Services
         public const decimal SpecialtySellMultiplier = 0.70m;
         public const decimal DriftTowardNormal = 0.12m;
 
+        internal const decimal ReputationBuyCap = 0.20m;
+
         public static decimal ReputationBuyModifier(int reputation)
         {
-            return 1m + Math.Min(0.20m, Math.Max(0, reputation) * 0.01m);
+            return 1m + Math.Min(ReputationBuyCap, Math.Max(0, reputation) * 0.01m);
         }
 
         public static decimal WorkerTradeModifier(Project project, List<NPC> allNpcs)
@@ -284,8 +286,7 @@ namespace DNDStrongholdApp.Services
             if (dest == null) return true;
             if (stronghold == null) return true;
             if (stronghold.Reputation >= dest.MinReputation) return false;
-            stronghold.WaivedDestinationIds ??= new List<string>();
-            return !stronghold.WaivedDestinationIds.Contains(dest.Id);
+            return stronghold.WaivedDestinationIds?.Contains(dest.Id) != true;
         }
 
         public static void WaiveReputation(Stronghold stronghold, string destinationId)

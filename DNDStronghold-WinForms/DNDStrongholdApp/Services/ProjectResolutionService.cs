@@ -105,6 +105,9 @@ namespace DNDStrongholdApp.Services
             return result;
         }
 
+        internal const int TradeFairReputationCap = 30;
+        internal static int TradeFairReputationGold(int reputation) => Math.Clamp(reputation, 0, TradeFairReputationCap);
+
         public static List<ResourceCost> ComputeTradeFairYield(Building building, Project project, List<NPC> allNpcs, int reputation)
         {
             var workers = project.AssignedWorkers
@@ -116,7 +119,7 @@ namespace DNDStrongholdApp.Services
             // Charismatic and Shy shift how well a trader actually works a market.
             int highestTrade = workers.Count == 0 ? 0 : workers.Max(w => TraitService.EffectiveSocialSkill(w, "Trade"));
             int extras = Math.Max(0, workers.Count(w => TraitService.EffectiveSocialSkill(w, "Trade") >= 1) - (highestTrade >= 1 ? 1 : 0));
-            int gold = 5 + highestTrade * 4 + extras * 2 + building.Level * 5 + Math.Clamp(reputation, 0, 30);
+            int gold = 5 + highestTrade * 4 + extras * 2 + building.Level * 5 + TradeFairReputationGold(reputation);
             var yield = new List<ResourceCost>
             {
                 new ResourceCost { ResourceType = ResourceType.Gold, Amount = Math.Max(1, gold) }

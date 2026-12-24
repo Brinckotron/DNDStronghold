@@ -100,8 +100,8 @@ These are judgments about **user workflows**, not code size, play statistics or 
 | Population changes | 3 | 4 | Ready | Events can bring residents; departures, hunger, bankruptcy and death remove labor. DM can edit the roster directly. There is no ordinary Add NPC button outside DM Mode during play. |
 | Health and recovery | 4 | 4 | Ready | Illness and wounds affect availability. Grave injuries can kill. Check the roster after a raid before assuming a crew still works. |
 | Magic Healing and Magic Assist | 3 | 3 | Ready | Select an eligible healer in NPCs or pledge paid construction help at a site. Some treatments cost gold. An invalidated assist can lose its payment. |
-| Morale | 3 | 3 | Limited | Starvation, losses, events and timed effects matter. Morale drifts toward a baseline and can affect conditions and rolls, but does not modify the starvation departure chance. |
-| Reputation | 2 | 3 | Limited | Can unlock destinations and affect trade terms, rolls and events. The destination picker shows requirements; the main Dashboard lacks a comparable reputation readout or progression guide. |
+| Dashboard > Morale | 4 | 4 | Ready | Follow the combined link for resting point, drift, holds, timed effects, weekly events and recorded morale change. Production odds and configured roll modifiers are separate. Open rations for starving residents; morale does not prevent starvation departures. |
+| Dashboard > Reputation | 4 | 4 | Ready | Switch to Reputation for non-gold outbound value, Trade Fair gold, roll modifier and nearest settlement requirements. Open Trade to plan a route. The picker compares current and required points and explains waivers. |
 
 ### Economy and trade
 
@@ -161,7 +161,7 @@ Enable **Tools > DM Mode** to reveal these controls. The first group changes the
 1. **Trade guidance implemented in Phase 3 (21 December 2026).** Trade now leads to the first route and explains blocked dispatches. In compact windows switch between Show rates and Show details. The separate Missions placeholder remains unchanged.
 2. **Implemented in Phase 2 (20 December 2026): separate recurring balance from one-off relief.** With four food and a deficit of 13/week, Forecast shows zero full weeks covered and nine food missing next week. Expiring adjustments are labeled; the estimate assumes unchanged rates. Archived forecasts use only saved figures and omit live deliveries and actions.
 3. **Implemented in Phase 1B (20 December 2026): show the cost of moving a worker before confirming.** Worker, crew, project and cargo dialogs now share a comparison. Cargo shows the one-time cost and workers away separately from weekly changes. It does not count an expected delivery as income.
-4. **Explain morale and reputation where they matter.** Show current reputation, next route threshold and relevant modifiers. Distinguish actual morale effects from plausible but absent ones, such as preventing starvation departures.
+4. **Explain morale and reputation where they matter.** Implemented in Phase 4 through the Dashboard link and Trade destination picker. Keep new effects visible using the [standing effect contract](PLAYER_EXPERIENCE_BASELINE/4/README.md).
 
 ## What was verified
 

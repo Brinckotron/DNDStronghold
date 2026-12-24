@@ -1044,57 +1044,15 @@ namespace DNDStrongholdApp.Models
         // Apply morale effects to production
         private (decimal finalProduction, string? journalMessage) ApplyMoraleProductionEffects(decimal baseProduction, string resourceType, MoraleStatus moraleStatus)
         {
-            // Morale status is now passed as a parameter from the calling code
-            
-            // Determine if bonus/penalty should be applied based on morale
+            var effect = MoraleProduction.For(moraleStatus);
+            if (effect.Chance == 0) return (baseProduction, null);
             var random = new Random();
-            bool shouldApplyBonus = false;
-            bool shouldApplyPenalty = false;
-            
-            switch (moraleStatus)
-            {
-                case MoraleStatus.Excellent:
-                    shouldApplyBonus = random.Next(100) < 30; // 30% chance for bonus
-                    break;
-                case MoraleStatus.Good:
-                    shouldApplyBonus = random.Next(100) < 20; // 20% chance for bonus
-                    break;
-                case MoraleStatus.Poor:
-                    shouldApplyPenalty = random.Next(100) < 25; // 25% chance for penalty
-                    break;
-                case MoraleStatus.Critical:
-                    shouldApplyPenalty = random.Next(100) < 40; // 40% chance for penalty
-                    break;
-                case MoraleStatus.Fair:
-                default:
-                    // No bonus or penalty for fair morale
-                    break;
-            }
-            
-            if (shouldApplyBonus)
-            {
-                // Calculate bonus: random between (workers) and (workers × 2)
-                int workerCount = AssignedWorkers.Count;
-                if (workerCount > 0)
-                {
-                    int bonusAmount = random.Next(workerCount, workerCount * 2 + 1);
-                    string journalMessage = $"High morale has boosted {Name} production by {bonusAmount} {resourceType.ToLower()}!";
-                    return (baseProduction + bonusAmount, journalMessage);
-                }
-            }
-            else if (shouldApplyPenalty)
-            {
-                // Calculate penalty: random between (workers) and (workers × 2)
-                int workerCount = AssignedWorkers.Count;
-                if (workerCount > 0)
-                {
-                    int penaltyAmount = random.Next(workerCount, workerCount * 2 + 1);
-                    string journalMessage = $"Low morale has reduced {Name} production by {penaltyAmount} {resourceType.ToLower()}.";
-                    return (Math.Max(0, baseProduction - penaltyAmount), journalMessage);
-                }
-            }
-            
-            return (baseProduction, null); // No change
+            int workers = AssignedWorkers.Count;
+            if (random.Next(100) >= effect.Chance || workers == 0) return (baseProduction, null);
+            int amount = random.Next(workers * MoraleProduction.MinPerWorker, workers * MoraleProduction.MaxPerWorker + 1);
+            return effect.Bonus
+                ? (baseProduction + amount, $"High morale has boosted {Name} production by {amount} {resourceType.ToLower()}!")
+                : (Math.Max(0, baseProduction - amount), $"Low morale has reduced {Name} production by {amount} {resourceType.ToLower()}.");
         }
     }
 
